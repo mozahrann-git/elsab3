@@ -251,6 +251,8 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
     nextAt: null as WhenValue | null,
     /* نوع الليد — السيلز بيختار «بيرسونال» لو هو اللي جابه */
     leadKind: 'personal' as 'personal' | 'fresh' | 'old_campaign',
+    /* يسجّل طلبه دلوقتي ولا اسم ورقم بس */
+    withRequest: false,
   };
 
   const [newLeadForm, setNewLeadForm] = useState(() => {
@@ -659,6 +661,19 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
     }
   };
 
+  /* طلب العميل على الكارت: كل الأحياء، والميزانية من–لـ، وكاش ولا تقسيط (التقسيط ليه علامة زرقا بالمقدم والسنين) */
+  const reqView = (lead: Lead) => {
+    const b = readBrief(lead);
+    const m = (n: number) => (Math.round((n / 1e6) * 100) / 100).toLocaleString('en-US');
+    const hoods = b.districts.length ? b.districts.map((d) => d.replace(/^الحي\s+/, '')).join('، ') : (b.askedAt ? 'أي حي' : 'الهضبة الوسطى');
+    const budget = b.budgetMax ? (b.budgetMin && b.budgetMin < b.budgetMax ? `${m(b.budgetMin)}–${m(b.budgetMax)} م` : `حتى ${m(b.budgetMax)} م`) : '';
+    const inst = /تقسيط/.test(b.payment || '');
+    const pay = inst
+      ? `💳 تقسيط${b.downCash ? ` · مقدم ${b.downCash >= 1e6 ? `${m(b.downCash)} م` : `${Math.round(b.downCash / 1000)} ألف`}` : ''}${b.years ? ` · ${b.years} سنين` : ''}`
+      : /كاش/.test(b.payment || '') ? '💵 كاش' : '';
+    return { hoods, budget, inst, pay, rooms: b.bedrooms };
+  };
+
   // Submit New Lead
   const handleAddNewLead = (e: React.FormEvent) => {
     e.preventDefault();
@@ -668,6 +683,8 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
        لأول واحد في القايمة من غير ما حد يعرف */
     const assignedAgent = agents.find((a) => a.id === newLeadForm.assignedAgentId) || currentSalesAgent;
     if (!assignedAgent) { showToast('اختار السيلز المسؤول عن العميل ده'); return; }
+    /* السيلز بيختار هيكلّمه إمتى — مش ساعتين إجباري */
+    if (!isAdmin && !newLeadForm.nextAt) { showToast('اختار هتكلّمه إمتى'); return; }
 
     const newLead: Lead = {
       id: `lead_${Date.now()}`,
@@ -699,6 +716,8 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
     callBatchForPhone(newLead.phone).then((b) => { if (b) onUpdateLead({ ...newLead, callBatch: b } as Lead); }).catch(() => {});
     clearDraft('new_lead');
     setIsAddLeadOpen(false);
+    /* «ضيف طلبه دلوقتي» ← فورم الطلب بيفتح على طول */
+    if (newLeadForm.withRequest) setRequestLead(newLead);
     // عميل الكامبين بييجي بالجملة فبيتضاف بسرعة. العميل اللي السيلز كلّمه بنفسه،
     // مكالمة الاكتشاف بتفتح على طول عشان الطلب يبقى كامل من أول لحظة.
     /* الربط: العميل الجديد بيروح على طول للخطوة اللي بعده.
@@ -1489,16 +1508,27 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
                               <button onClick={() => setSelectedLeadForDetails(lead)} className="text-right flex flex-col gap-0.5 cursor-pointer">
                                 <span className="font-readex font-semibold text-[17px] leading-snug truncate">{lead.name}</span>
                                 {callBatchOf(lead) && <span className="self-start text-[10.5px] font-extrabold px-2 py-0.5 rounded-full max-w-full truncate" style={{ background: c.chip }}>📞 من الأرقام · {callBatchOf(lead)}</span>}
-                                <span className="text-[12.5px] truncate" style={{ color: c.soft }}>
-                                  {lead.preferredBedrooms ? `${lead.preferredBedrooms} غرف · ` : ''}
-                                  {lead.preferredNeighborhood || 'الهضبة الوسطى'}
-                                </span>
+                                {(() => {
+                                  const rq = reqView(lead);
+                                  return (
+                                    <>
+                                      {rq.pay && (
+                                        <span className={`self-start text-[10.5px] font-extrabold px-2 py-0.5 rounded-full ${rq.inst ? 'bg-[#1F4E9C] text-white' : ''}`} style={rq.inst ? undefined : { background: c.chip }}>
+                                          {rq.pay}
+                                        </span>
+                                      )}
+                                      <span className="text-[12.5px] leading-snug" style={{ color: c.soft }}>
+                                        {rq.rooms ? `${rq.rooms} غرف · ` : ''}{rq.hoods}
+                                      </span>
+                                    </>
+                                  );
+                                })()}
                               </button>
 
                               {/* الكود والميزانية */}
                               <div className="flex items-center justify-between pt-2 text-xs border-t" style={{ borderColor: c.line }}>
                                 <span className="font-mono" style={{ color: c.soft }}>{lead.interestedPropertyCode ? `#${lead.interestedPropertyCode}` : '—'}</span>
-                                <span className="font-readex font-semibold text-[13px]">{lead.budgetMax ? `${(lead.budgetMax / 1000000).toFixed(1)}M` : '—'}</span>
+                                <span className="font-readex font-semibold text-[13px]">{reqView(lead).budget || '—'}</span>
                               </div>
 
                               {/* كومنت المعاينة */}
@@ -1682,7 +1712,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2 text-xs rounded-2xl p-3" style={{ background: c.chip }}>
                       <div><span className="text-[10px] block font-bold" style={{ color: c.soft }}>موعد المتابعة</span><span className="font-bold">{lead.followUpScheduledAt || '—'}</span></div>
                       <div><span className="text-[10px] block font-bold" style={{ color: c.soft }}>الحالة</span><span className="font-bold">{b.text || '—'}</span></div>
-                      <div><span className="text-[10px] block font-bold" style={{ color: c.soft }}>الحي والميزانية</span><span className="font-bold">{lead.preferredNeighborhood || 'الهضبة الوسطى'} ({lead.budgetMax ? `${(lead.budgetMax / 1000000).toFixed(1)}M` : '—'})</span></div>
+                      <div><span className="text-[10px] block font-bold" style={{ color: c.soft }}>الحي والميزانية</span><span className="font-bold">{reqView(lead).hoods} ({reqView(lead).budget || '—'}){reqView(lead).inst ? <span className="block text-[#1F4E9C]">{reqView(lead).pay}</span> : null}</span></div>
                       <div><span className="text-[10px] block font-bold" style={{ color: c.soft }}>الكود</span><span className="font-mono font-bold">{lead.interestedPropertyCode ? `#${lead.interestedPropertyCode}` : 'طلب عام'}</span></div>
                     </div>
 
@@ -2046,7 +2076,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
         {activeTab === 'daily' && (
           <div className="pt-1">
             {isAdmin ? (
-              <DailyAdminBoard agents={agents.filter((a) => a.id !== OWNER_DESK.id)} leads={leads.filter((l) => l.assignedAgentId !== OWNER_DESK.id)} viewingRequests={viewingRequests} adminName={actorName} />
+              <DailyAdminBoard agents={agents.filter((a) => a.id !== OWNER_DESK.id)} leads={leads.filter((l) => l.assignedAgentId !== OWNER_DESK.id)} viewingRequests={viewingRequests} adminName={actorName} showOwnerVisits={ownerDesk} />
             ) : (
               <DailyTab
                 properties={properties} leads={leads} currentAgent={currentSalesAgent}
@@ -2386,6 +2416,24 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
                 />
               </div>
 
+              <div className="rounded-xl bg-[#F6F4EF] border border-[#ECE8DF] p-3">
+                <WhenPicker value={newLeadForm.nextAt} onChange={(v) => setNewLeadForm({ ...newLeadForm, nextAt: v })}
+                  label={isAdmin ? 'هيتكلّم إمتى؟ (لو سبته: بعد ساعتين)' : 'هتكلّمه إمتى؟ (إجباري)'} />
+              </div>
+
+              <div>
+                <label className="text-[#141414] block mb-1 font-bold">طلبه:</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {([[false, 'اسم ورقم بس', 'الطلب بعدين'], [true, 'ضيف طلبه دلوقتي', 'الحي والميزانية وكاش ولا تقسيط']] as const).map(([v, t, sub]) => (
+                    <button key={String(v)} type="button" onClick={() => setNewLeadForm({ ...newLeadForm, withRequest: v })}
+                      className={`rounded-xl px-3 py-2.5 text-right border ${newLeadForm.withRequest === v ? 'bg-[#141414] text-white border-[#141414]' : 'bg-white border-[#ECE8DF] text-[#141414]'}`}>
+                      <span className="block text-sm font-bold">{t}</span>
+                      <span className={`block text-[11px] ${newLeadForm.withRequest === v ? 'text-white/70' : 'text-[#8C877D]'}`}>{sub}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="pt-3 flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -2398,7 +2446,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
                   type="submit"
                   className="px-5 py-2.5 bg-[#A07A26] hover:bg-[#8B681D] text-white font-bold rounded-xl shadow-xs cursor-pointer"
                 >
-                  احفظ
+                  {newLeadForm.withRequest ? 'احفظ وسجّل طلبه' : 'احفظ'}
                 </button>
               </div>
             </form>

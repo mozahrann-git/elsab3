@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { trackOpen, trackPing } from './services/staffVisits';
 import { PartnerPortal } from './components/portal/PartnerPortal';
 import { HADABA_WOSTA_NEIGHBORHOODS } from './data/properties';
 import { DistrictGuideSection } from './components/districts/DistrictGuideSection';
@@ -704,6 +705,20 @@ export default function App() {
   
   // CRM & Sales Gamification States
   const [isCrmOpen, setIsCrmOpen] = useState(false);
+
+  /* سجل دخول الأونر (للأدمن بس): بيتسجّل لما يفتح لوحته أو الـ CRM أو لوحة الإدارة،
+     ونبضة كل ٥ دقايق والصفحة قدامه عشان نعرف قعد قد إيه. مفيش حاجة بتظهر عنده. */
+  useEffect(() => {
+    if (staffAccess?.role !== 'company_owner') return;
+    const place = isCrmOpen ? 'crm' : isAdminDashboardOpen ? 'dashboard' : activePortal === 'company' ? 'panel' : null;
+    if (!place) return;
+    const name = staffAccess.name || staffAccess.email || 'الأونر';
+    trackOpen(name, 'company_owner', place);
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') trackPing(name, 'company_owner', place);
+    }, 5 * 60000);
+    return () => window.clearInterval(t);
+  }, [staffAccess?.role, staffAccess?.name, isCrmOpen, isAdminDashboardOpen, activePortal]);
   // ليد جاي من تنبيه المتابعة: بيتفتح ملفه على طول جوّه الـCRM
   const [pendingLeadId, setPendingLeadId] = useState<string | null>(null);
   const [isSalesLoginOpen, setIsSalesLoginOpen] = useState(false);

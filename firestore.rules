@@ -263,6 +263,13 @@ service cloud.firestore {
     }
 
     // سجل الأحداث: الكتابة مفتوحة (الزائر بيسجّل مشاهداته)، القراءة للإدارة بس
+    /* سجل دخول الأونر: صاحبه بيكتب ورقته بس، والقراءة للأدمن بس */
+    match /staff_visits/{id} {
+      allow create, update: if request.auth != null && id.matches(request.auth.uid + '_.*')
+        && request.resource.data.uid == request.auth.uid;
+      allow read, delete: if isAdmin();
+    }
+
     match /events/{id} {
       allow create: if true;
       allow read: if isOps() || isStaff() || isBoss() || isMkt();

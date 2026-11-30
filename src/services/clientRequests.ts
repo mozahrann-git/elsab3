@@ -330,9 +330,7 @@ export function findStuckLeads(
 export type FilterRule = 'needs_elevator' | 'finished_only' | 'ready_now' | 'strict_budget';
 
 export const REQUEST_FILTERS: { id: FilterRule; label: string; note: string }[] = [
-  { id: 'needs_elevator', label: 'لازم مصعد أو دور واطي', note: 'بيشيل الأدوار العالية اللي من غير مصعد' },
   { id: 'finished_only', label: 'متشطبة بس', note: 'بيشيل نص التشطيب والطوب' },
-  { id: 'ready_now', label: 'استلام فوري', note: 'بيشيل اللي تحت الإنشاء' },
   { id: 'strict_budget', label: 'الميزانية نهائي', note: 'مش هيعرض أي حاجة فوق ميزانيته' },
 ];
 
@@ -355,24 +353,17 @@ const FLOOR_NUM = (v: unknown): number => {
 export function blockedBy(r: ClientRequest, p: Property): string | null {
   const rules = (r.rejectionReasons || []) as string[];
   const has = (id: FilterRule) => {
-    const f = REQUEST_FILTERS.find((x) => x.id === id)!;
-    return rules.includes(f.label) || rules.includes(id);
+    const f = REQUEST_FILTERS.find((x) => x.id === id);
+    return (!!f && rules.includes(f.label)) || rules.includes(id);
   };
 
-  if (has('needs_elevator')) {
-    const fl = FLOOR_NUM(p.floor);
-    const lift = (p as any).hasElevator ?? (p as any).elevator;
-    if (fl >= 3 && lift === false) return 'دور عالي من غير مصعد';
-    if (fl >= 5 && lift === undefined) return 'دور عالي والمصعد مش مأكّد';
-  }
+  /* «لازم مصعد أو دور واطي» و«استلام فوري» اتشالوا (مكانوش بيأثروا) —
+     ولو طلب قديم فيه واحد منهم بيتجاهل */
   if (has('finished_only')) {
     const fin = String(p.finishing || '');
     if (fin && !fin.includes('متشطب') && !fin.includes('سوبر') && !fin.includes('لوكس')) {
       return 'مش متشطبة';
     }
-  }
-  if (has('ready_now')) {
-    if ((p as any).category === 'off_plan') return 'تحت الإنشاء';
   }
   return null;
 }

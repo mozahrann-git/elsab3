@@ -15,6 +15,7 @@ import { thumbUrl } from '../../services/mediaStorage';
 import { parseLine, phonesInLine } from '../crm/CampaignLeadsModal';
 import { Bar } from './DailyTab';
 import { CallRegistry } from './CallRegistry';
+import { OwnerVisits } from './OwnerVisits';
 
 /*
   لوحة المهام للإدارة: كل سيلز وعمل إيه في اليوم، ومراجعة سكرين شوتات
@@ -40,9 +41,11 @@ interface Props {
   leads: Lead[];
   viewingRequests?: ViewingRequest[];
   adminName: string;
+  /* الأدمن الحقيقي بس (مش الأونر) */
+  showOwnerVisits?: boolean;
 }
 
-export const DailyAdminBoard: React.FC<Props> = ({ agents, leads, viewingRequests, adminName }) => {
+export const DailyAdminBoard: React.FC<Props> = ({ agents, leads, viewingRequests, adminName, showOwnerVisits }) => {
   const [settings, setSettings] = useState<DailySettings>(DEFAULT_DAILY_SETTINGS);
   const [err, setErr] = useState('');
   useEffect(() => subscribeDailySettings(setSettings, setErr), []);
@@ -99,6 +102,7 @@ export const DailyAdminBoard: React.FC<Props> = ({ agents, leads, viewingRequest
 
   return (
     <div className="space-y-4" dir="rtl">
+      {showOwnerVisits && <OwnerVisits />}
       {err && (
         <p className="text-xs font-bold text-[#9E2A1B] bg-[#FBEDEA] border border-[#E9B8AE] rounded-xl p-3 flex items-center gap-2">
           <AlertTriangle size={14} /> {err}
