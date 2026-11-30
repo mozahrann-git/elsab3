@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { formatWhen } from '../common/WhenPicker';
 import { subscribeDailySettings } from '../../services/dailyTasks';
 import { createPortal } from 'react-dom';
 import { X, Check } from 'lucide-react';
@@ -71,11 +72,14 @@ export const LateFixModal: React.FC<{
   /* أيام الشغل الجاية (الجمعة إجازة) — بداية كل يوم بتوقيت القاهرة */
   const workDays = (count: number) => {
     const out: number[] = [];
-    let sod = endOfCairoDay(now) + 1 - (fromToday ? DAY : 0);
+    /* «من النهارده» بعد آخر ميعاد مكالمة (أو قبله بأقل من ساعة) ← يبدأ من بكرة */
+    const todayEnd = endOfCairoDay(now) + 1 - DAY + endH * 3600000;
+    let sod = endOfCairoDay(now) + 1 - (fromToday && now < todayEnd - 3600000 ? DAY : 0);
     while (out.length < count) { if (!isFriday(sod + 12 * 3600000)) out.push(sod); sod += DAY; }
     return out;
   };
-  const endH = Math.max(startHour + 1, Math.min(closeHour, 24) - 1);
+  /* آخر ميعاد مكالمة ٩ بالليل — حتى لو اليوم في الإعدادات بيقفل ١٢ (كانت بتطلع مواعيد ١٠ و١١ بالليل) */
+  const endH = Math.max(startHour + 1, Math.min(closeHour - 1, 21));
   const slotsOf = (sod: number, k: number) => {
     const from = sod + startHour * 3600000;
     const span = (endH - startHour) * 3600000;
@@ -103,6 +107,9 @@ export const LateFixModal: React.FC<{
       const was = l.nextActionAt ? fmtDate(new Date(l.nextActionAt)) : '';
       onUpdateLead({
         ...l, nextActionAt: at, followUpStatus: 'pending',
+        /* الميعاد المكتوب على الكارت لازم يتغيّر هو كمان — قبل كده كان بيفضل القديم
+           فالكارت يبان فيه ميعادين مختلفين */
+        followUpScheduledAt: formatWhen(at),
         activity: [{ at: Date.now(), by: adminName, outcome: '📅 الإدارة رحّلت المتابعة', comment: was ? `كانت متأخرة من ${was}` : '', nextAt: at, kind: 'note' }, ...((l as any).activity || [])].slice(0, 80),
       } as Lead);
       c++;
