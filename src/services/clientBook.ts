@@ -99,6 +99,15 @@ export const returnFromBook = (l: Lead, at: number, label: string, by: string): 
   activity: withAct(l, { at: Date.now(), by, outcome: '📒 رجع من الدفتر للمتابعة', comment: `الميعاد: ${label}`, nextAt: at }),
 } as any);
 
+/** تراجع: الرسالة ماتبعتتش (اتدّاس بالغلط) */
+export const unmarkGreeted = (l: Lead, by: string): Lead => ({
+  ...l, bookGreetedAt: null,
+  activity: withAct(l, note(by, '↩️ الرسالة اتلغت — ماتبعتتش')),
+} as any);
+const cairoDayOf = (t: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(t));
+/** اتبعتله النهارده؟ */
+export const greetedToday = (t?: number | null) => !!t && cairoDayOf(t) === cairoDayOf(Date.now());
+
 /** رسالة الشهر اتبعتت */
 export const markGreeted = (l: Lead, by: string, what = '👋 رسالة الشهر اتبعتت'): Lead => ({
   ...l, bookGreetedAt: Date.now(),

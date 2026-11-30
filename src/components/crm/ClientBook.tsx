@@ -6,7 +6,7 @@ import { waLink } from '../../utils/helpers';
 import { readBrief } from '../../services/clientBrief';
 import {
   bookOf, bookRequestOf, bookSectionOf, lastTouchAt, needsGreeting, newUnitMatches, recentUnits,
-  greetText, unitText, approveBook, rejectBook, returnFromBook, markGreeted, GREET_DAYS,
+  greetText, unitText, approveBook, rejectBook, returnFromBook, markGreeted, unmarkGreeted, greetedToday, GREET_DAYS,
 } from '../../services/clientBook';
 import { CallNumber, subscribeBookNumbers, markNumberGreeted, logCall } from '../../services/dailyTasks';
 
@@ -26,11 +26,12 @@ const since = (t: number) => {
   return d <= 0 ? 'النهارده' : d === 1 ? 'امبارح' : d < 30 ? `من ${d} يوم` : d < 60 ? 'من شهر' : `من ${Math.round(d / 30)} شهور`;
 };
 
-type Section = 'all' | 'mine' | 'lost' | 'calls' | 'greet' | 'match' | 'req';
+type Section = 'all' | 'mine' | 'lost' | 'calls' | 'greet' | 'match' | 'sent' | 'req';
 interface Row {
   key: string; kind: 'lead' | 'num'; section: 'mine' | 'lost' | 'calls';
   name: string; phone: string; agentName: string; reason: string; last: number;
   lead?: Lead; num?: CallNumber; matches: Property[]; greet: boolean;
+  sentToday: boolean;   // اتبعتله رسالة النهارده
 }
 
 export const ClientBook: React.FC<{
@@ -45,6 +46,9 @@ export const ClientBook: React.FC<{
   const [back, setBack] = useState<string>('');           // الصف اللي بينزل متابعة
   const [when, setWhen] = useState<WhenValue | null>(null);
   const [toast, setToast] = useState('');
+  /* الواتساب بيتفتح بس — والعلامة بتتحط لما يأكد إنه بعت (قبل كده كانت بتتحط
+     على طول، فاللي يدوس ومايبعتش العميل يختفي من القسم ومايلاقيهوش) */
+  const [pending, setPending] = useState<{ key: string; what: string } | null>(null);
 
   useEffect(() => subscribeBookNumbers(agentId, setNums), [agentId]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2500); return () => clearTimeout(t); }, [toast]);
@@ -63,6 +67,7 @@ export const ClientBook: React.FC<{
         agentName: l.assignedAgentName || agentName(l.assignedAgentId),
         reason: b?.reason || (l as any).lostReason || 'غير مهتم / مؤجل',
         last: lastTouchAt(l), lead: l, matches: newUnitMatches(l, recent), greet: needsGreeting(l),
+        sentToday: greetedToday((l as any).bookGreetedAt),
       });
     });
     const leadPhones = new Set(leads.map((l) => String(l.phone || '').replace(/\D/g, '').slice(-10)));
@@ -73,6 +78,7 @@ export const ClientBook: React.FC<{
         key: `n_${x.id}`, kind: 'num', section: 'calls', name: x.name || 'من غير اسم', phone: x.phone,
         agentName: x.assignedName, reason: x.reason || 'رد مش مهتم', last, num: x, matches: [],
         greet: Date.now() - last > GREET_DAYS * D,
+        sentToday: greetedToday(x.greetedAt),
       });
     });
     return out.sort((a, b) => b.matches.length - a.matches.length || (a.last || 0) - (b.last || 0));
@@ -81,14 +87,14 @@ export const ClientBook: React.FC<{
   const requests = useMemo(() => leads.filter((l) => bookRequestOf(l) && !bookOf(l)), [leads]);
 
   const count = (s: Section) =>
-    s === 'all' ? rows.length : s === 'greet' ? rows.filter((r) => r.greet).length
+    s === 'all' ? rows.length : s === 'sent' ? rows.filter((r) => r.sentToday).length : s === 'greet' ? rows.filter((r) => r.greet).length
       : s === 'match' ? rows.filter((r) => r.matches.length).length : s === 'req' ? requests.length
         : rows.filter((r) => r.section === s).length;
 
   const shown = useMemo(() => {
     const qq = q.trim().toLowerCase(); const qd = qq.replace(/\D/g, '');
     return rows.filter((r) =>
-      (sec === 'all' || (sec === 'greet' ? r.greet : sec === 'match' ? r.matches.length > 0 : r.section === sec)) &&
+      (sec === 'all' || (sec === 'sent' ? r.sentToday : sec === 'greet' ? r.greet : sec === 'match' ? r.matches.length > 0 : r.section === sec)) &&
       (!qq || r.name.toLowerCase().includes(qq) || (qd.length >= 4 && r.phone.replace(/\D/g, '').includes(qd)) ||
         (r.lead && readBrief(r.lead).districts.some((d) => d.includes(q.trim())))));
   }, [rows, sec, q]);
@@ -96,8 +102,18 @@ export const ClientBook: React.FC<{
   /* ---------- أكشنات ---------- */
   const sendWa = (r: Row, text: string, what: string) => {
     window.open(waLink(r.phone, text), '_blank', 'noopener');
-    if (r.lead) onUpdateLead(markGreeted(r.lead, actorName, what));
+    setPending({ key: r.key, what });
+  };
+  const confirmSent = (r: Row) => {
+    if (r.lead) onUpdateLead(markGreeted(r.lead, actorName, pending?.what || '👋 رسالة الشهر اتبعتت'));
     else if (r.num) markNumberGreeted(r.num).catch(() => {});
+    setPending(null);
+    setToast(`اتعلّم إن ${r.name} اتبعتله — هتلاقيه في «اتبعتلهم النهارده»`);
+  };
+  const undoSent = (r: Row) => {
+    if (r.lead) onUpdateLead(unmarkGreeted(r.lead, actorName));
+    else if (r.num) markNumberGreeted(r.num, true).catch(() => {});
+    setToast(`${r.name} رجع لـ«رسالة الشهر»`);
   };
   const confirmBack = async (r: Row) => {
     if (!when) return;
@@ -123,7 +139,7 @@ export const ClientBook: React.FC<{
 
   const chips: [Section, string][] = [
     ['all', 'الكل'], ['match', '🏠 شقق جديدة تناسبهم'], ['greet', `👋 رسالة الشهر`],
-    ['mine', 'نقلتهم للدفتر'], ['lost', 'غير مهتم ومؤجل'], ['calls', 'من أرقام المكالمات'],
+    ['sent', '✓ اتبعتلهم النهارده'], ['mine', 'نقلتهم للدفتر'], ['lost', 'غير مهتم ومؤجل'], ['calls', 'من أرقام المكالمات'],
     ...(isAdmin ? [['req', '⏳ طلبات النقل'] as [Section, string]] : []),
   ];
 
@@ -269,6 +285,19 @@ export const ClientBook: React.FC<{
                     </button>
                   </div>
                 </div>
+                {pending?.key === r.key && (
+                  <div className="mt-3 rounded-[16px] border p-3 flex flex-wrap items-center gap-2" style={{ borderColor: '#EBD9A6', background: '#FBF5E6' }}>
+                    <span className="flex-1 min-w-[160px] text-[13px] font-bold" style={{ color: '#6E5418' }}>بعتّ الرسالة لـ {r.name.split(' ')[0]} فعلاً؟</span>
+                    <button onClick={() => confirmSent(r)} className="h-9 px-4 rounded-full text-[12.5px] font-bold flex items-center gap-1" style={{ background: T.ink, color: T.ground }}><Check size={14} />أيوه اتبعتت</button>
+                    <button onClick={() => setPending(null)} className="h-9 px-4 rounded-full border text-[12.5px] font-bold" style={{ borderColor: T.line, color: T.ink }}>لأ لسه</button>
+                  </div>
+                )}
+                {r.sentToday && pending?.key !== r.key && (
+                  <div className="mt-2 flex items-center gap-2 text-[11.5px]">
+                    <span className="font-bold" style={{ color: T.green }}>✓ اتبعتله النهارده</span>
+                    <button onClick={() => undoSent(r)} className="underline font-bold" style={{ color: T.soft }}>ماتبعتتش؟ رجّعه</button>
+                  </div>
+                )}
                 {back === r.key && (
                   <div className="mt-3 rounded-[16px] border p-3 space-y-2" style={{ borderColor: T.line, background: T.ground }}>
                     <WhenPicker value={when} onChange={setWhen} label={`هتكلّم ${r.name.split(' ')[0]} إمتى؟`} />

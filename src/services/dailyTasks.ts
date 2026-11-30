@@ -404,8 +404,8 @@ export function subscribeBookNumbers(agentId: string | null, cb: (l: CallNumber[
   return () => { u1(); u2(); };
 }
 /** رسالة الشهر اتبعتت لرقم من أرقام المكالمات */
-export async function markNumberGreeted(n: CallNumber) {
-  await updateDoc(doc(db, 'call_list', n.id), { greetedAt: Date.now() });
+export async function markNumberGreeted(n: CallNumber, undo = false) {
+  await updateDoc(doc(db, 'call_list', n.id), { greetedAt: undo ? 0 : Date.now() });
 }
 
 /** مكالمات يوم معيّن لسيلز معيّن — للإدارة */
