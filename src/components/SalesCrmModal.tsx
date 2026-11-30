@@ -2479,7 +2479,9 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
         <LeadDetailsModal
           isOpen={Boolean(selectedLeadForDetails)}
           onClose={() => setSelectedLeadForDetails(null)}
-          lead={selectedLeadForDetails}
+          /* دايماً أحدث نسخة من العميل — عشان أي تعديل حصل من مكان تاني
+             (التنبيه، زميل، الإدارة) مايتمسحش لما يسجّل من الكارت */
+          lead={leads.find((l) => l.id === selectedLeadForDetails.id) || selectedLeadForDetails}
           agents={agents}
           properties={properties}
           isAdmin={isAdmin}

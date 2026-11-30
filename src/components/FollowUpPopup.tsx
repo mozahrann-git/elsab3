@@ -102,6 +102,21 @@ export const FollowUpPopup: React.FC<Props> = ({ leads, currentAgentId, seeAll, 
 
   const nextDue = dueList[0] || null;
 
+  /* أحدث نسخة من العميل. التنبيه بيفضل ماسك النسخة اللي فتح بيها،
+     فلو السيلز سجّل أكشن من الكارت وبعدين داس «مش دلوقتي» أو «مابيردش» هنا،
+     كنا بنكتب النسخة القديمة فوق اللي سجّلته (المرحلة والميعاد يرجعوا) —
+     وده اللي كان بيرجّع الكارت أحمر بعد ما تسجّل. */
+  const fresh = (l: Lead): Lead => leads.find((x) => x.id === l.id) || l;
+  const stillDue = (l: Lead) => {
+    const f = fresh(l);
+    return typeof f.nextActionAt === 'number' && f.nextActionAt <= Date.now()
+      && f.followUpStatus !== 'completed' && f.status !== 'closed' && f.status !== 'lost';
+  };
+  /* لو العميل اتسجّل عليه أكشن وميعاده اتغيّر — التنبيه بيقفل لوحده */
+  useEffect(() => {
+    if (due && !stillDue(due)) setDue(null);
+  }, [leads, due]);
+
   useEffect(() => {
     if (!nextDue || due) return;
     const first = !due;
@@ -136,8 +151,10 @@ export const FollowUpPopup: React.FC<Props> = ({ leads, currentAgentId, seeAll, 
   };
 
   /* «مش دلوقتي»: بيتسجّل في رحلة العميل كملاحظة (مش أكشن) عشان الإدارة تشوفه */
-  const recordSnooze = (lead: Lead) => {
+  const recordSnooze = (stale: Lead) => {
     if (!onUpdateLead) return;
+    const lead = fresh(stale);
+    if (!stillDue(lead)) return;          // اتسجّل عليه أكشن خلاص — مفيش تأجيل نكتبه
     const n = snoozesFor(lead);
     onUpdateLead({
       ...lead,
@@ -147,7 +164,9 @@ export const FollowUpPopup: React.FC<Props> = ({ leads, currentAgentId, seeAll, 
       }, ...(((lead as any).activity || []) as any[])].slice(0, 80),
     } as Lead);
   };
-  const later = (lead: Lead) => {
+  const later = (stale: Lead) => {
+    const lead = fresh(stale);
+    if (!stillDue(lead)) { setDue(null); return; }
     if (snoozesFor(lead) >= MAX_SNOOZE) return;
     recordSnooze(lead);
     dismiss(lead);
@@ -222,10 +241,10 @@ export const FollowUpPopup: React.FC<Props> = ({ leads, currentAgentId, seeAll, 
 
       {/* كارت التنبيه: بيطلع على جنب ومش بيوقف الشاشة. «مش دلوقتي» بتتفتح بعد ٨ ثواني
           عشان يلحق يقرا الملاحظة/الفيدباك قبل ما يأجّل */}
-      {due && createPortal(<DueCard key={`${due.id}:${due.nextActionAt}`} lead={due} more={dueList.length - 1}
-        snoozesLeft={MAX_SNOOZE - snoozesFor(due)}
-        onNoAnswer={onUpdateLead ? () => { const l = due; dismiss(l); onUpdateLead(markNoAnswer(l, actorName || l.assignedAgentName || '—')); } : undefined}
-        onLater={() => later(due)} onOpen={() => { const l = due; dismiss(l); onOpenLead(l); }}
+      {due && createPortal(<DueCard key={`${due.id}:${due.nextActionAt}`} lead={fresh(due)} more={dueList.length - 1}
+        snoozesLeft={MAX_SNOOZE - snoozesFor(fresh(due))}
+        onNoAnswer={onUpdateLead ? () => { const l = fresh(due); dismiss(l); if (stillDue(l)) onUpdateLead(markNoAnswer(l, actorName || l.assignedAgentName || '—')); } : undefined}
+        onLater={() => later(due)} onOpen={() => { const l = fresh(due); dismiss(due); onOpenLead(l); }}
         onCloseAll={dueList.length > 20 ? dismissAll : undefined} />, document.body)}
     </>
   );
