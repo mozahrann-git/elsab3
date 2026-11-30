@@ -360,6 +360,7 @@ export interface CallNumber {
   lastBy?: string;
   lastNote?: string;
   leadId?: string;
+  greetedAt?: number;          // 📒 رسالة الشهر اتبعتت إمتى
   createdAt: number;
 }
 
@@ -385,6 +386,26 @@ export function subscribeMyNumbers(agentId: string, cb: (l: CallNumber[]) => voi
   /* مش مهتم وطلب نكلّمه تاني — بيظهر لما ميعاده ييجي */
   const u3 = listen('recall', (l) => { back = l; });
   return () => { u1(); u2(); u3(); };
+}
+
+/** 📒 أرقام «رد مش مهتم» للدفتر — للسيلز أرقامه، وللإدارة كله (agentId = null) */
+export function subscribeBookNumbers(agentId: string | null, cb: (l: CallNumber[]) => void) {
+  const parts: Record<string, CallNumber[]> = {};
+  const emit = () => cb(Object.values(parts).flat().sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0)));
+  const listen = (status: string) => onSnapshot(
+    agentId
+      ? query(collection(db, 'call_list'), where('assignedTo', '==', agentId), where('status', '==', status), limit(300))
+      : query(collection(db, 'call_list'), where('status', '==', status), limit(600)),
+    (snap) => { const l: CallNumber[] = []; snap.forEach((d) => l.push(d.data() as CallNumber)); parts[status] = l; emit(); },
+    () => { parts[status] = []; emit(); },
+  );
+  const u1 = listen('not_interested');
+  const u2 = listen('recall');
+  return () => { u1(); u2(); };
+}
+/** رسالة الشهر اتبعتت لرقم من أرقام المكالمات */
+export async function markNumberGreeted(n: CallNumber) {
+  await updateDoc(doc(db, 'call_list', n.id), { greetedAt: Date.now() });
 }
 
 /** مكالمات يوم معيّن لسيلز معيّن — للإدارة */

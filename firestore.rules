@@ -126,7 +126,11 @@ service cloud.firestore {
           // بعد كده: لازم تفضل زي ما هي
           || (request.resource.data.get('budgetMin', 0) == resource.data.get('budgetMin', 0)
               && request.resource.data.get('budgetMax', 0) == resource.data.get('budgetMax', 0))
-        );
+        )
+        /* 📒 الدفتر: السيلز بيطلب (bookRequest) والإدارة بس اللي بتنقل (book).
+           السيلز يقدر يرجّعه متابعة بس (book = null) */
+        && (request.resource.data.get('book', null) == resource.data.get('book', null)
+            || request.resource.data.get('book', null) == null);
     }
 
     match /owner_submissions/{id} {
@@ -309,7 +313,7 @@ service cloud.firestore {
       allow create, delete: if isAdmin() || isBoss();
       allow update: if isAdmin() || isBoss()
         || (isStaff() && onlyKeys(['status', 'attempts', 'lastAt', 'lastDay', 'lastBy', 'lastNote', 'leadId',
-                                   'noAnswers', 'nextAt', 'reason', 'recallAt', 'wonAfter', 'history']));
+                                   'noAnswers', 'nextAt', 'reason', 'recallAt', 'wonAfter', 'history', 'greetedAt']));
     }
     /* عدّاد يوم كل سيلز. الإجازة الإدارة بس اللي تحطها */
     /* دفتر الإدارة: ملاحظات ومهام وفرص — للأدمن بس */

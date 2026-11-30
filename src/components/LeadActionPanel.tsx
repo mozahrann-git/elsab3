@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Lead, LeadStatus } from '../types';
 import { WhenPicker, WhenValue, formatWhen, relTime } from './common/WhenPicker';
-import { markNoAnswer, naNextAt } from '../utils/noAnswer';
+import { markNoAnswer, naNextAt, naStreak } from '../utils/noAnswer';
+import { BOOK_REASONS, bookOf, bookRequestOf, requestBook, approveBook, rejectBook } from '../services/clientBook';
 
 /*
   نقل العميل لمرحلة: لازم كومنت عشان رحلة العميل تتسجل بالتفصيل،
@@ -33,7 +34,13 @@ export const LeadActionPanel: React.FC<{
   stages: { id: LeadStatus; label: string }[];
   byName: string;
   onUpdateLead: (l: Lead) => void;
-}> = ({ lead, stages, byName, onUpdateLead }) => {
+  isAdmin?: boolean;
+}> = ({ lead, stages, byName, onUpdateLead, isAdmin }) => {
+  /* 📒 «حطه في الدفتر»: السيلز بيطلب بسبب والإدارة توافق — الإدارة بتنقل على طول */
+  const [bk, setBk] = useState(false);
+  const [bkWhy, setBkWhy] = useState('');
+  const bookReq = bookRequestOf(lead);
+  const suggestBook = naStreak(lead) >= 3;
   const [stage, setStage] = useState<LeadStatus>(lead.status);
   const [comment, setComment] = useState('');
   const [next, setNext] = useState<WhenValue | null>(null);
@@ -115,6 +122,48 @@ export const LeadActionPanel: React.FC<{
         <p className="font-bold text-[#141414]">نقل وتسجيل</p>
         {nextAt ? <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${nextAt < Date.now() ? 'bg-[#FBEDEA] text-[#C2412D]' : 'bg-[#EEF5F0] text-[#1E7A45]'}`}>الأكشن: {formatWhen(nextAt)} · {relTime(nextAt)}</span> : null}
       </div>
+      {/* 📒 الدفتر */}
+      {lead.status !== 'closed' && lead.status !== 'lost' && !bookOf(lead) && (
+        bookReq ? (
+          <p className="rounded-xl px-3 py-2 text-xs font-bold bg-[#F6F4EF] text-[#6E5418] border border-[#ECE8DF]">
+            📒 طلب نقل للدفتر مستني موافقة الإدارة — «{bookReq.reason}»
+            {isAdmin && (
+              <span className="flex gap-1.5 mt-1.5">
+                <button type="button" onClick={() => onUpdateLead(approveBook(lead, byName))} className="px-3 py-1 rounded-lg bg-[#141414] text-white">وافق</button>
+                <button type="button" onClick={() => onUpdateLead(rejectBook(lead, byName))} className="px-3 py-1 rounded-lg bg-white border border-[#E4DFD4]">يفضل متابعة</button>
+              </span>
+            )}
+          </p>
+        ) : !bk ? (
+          <button type="button" onClick={() => setBk(true)}
+            className={`w-full rounded-xl py-2.5 font-bold text-sm border ${suggestBook ? 'bg-[#FBF5E6] border-[#EBD9A6] text-[#6E5418]' : 'bg-white border-[#E4DFD4] text-[#141414]'}`}>
+            📒 {suggestBook ? 'مابيردش ٣ مرات — حطه في الدفتر؟' : 'حطه في الدفتر'}
+          </button>
+        ) : (
+          <div className="rounded-xl border border-[#E4DFD4] bg-white p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-bold">📒 ليه مكانه الدفتر؟</p>
+              <button type="button" onClick={() => { setBk(false); setBkWhy(''); }} className="text-xs font-bold text-[#8C877D]">إلغاء</button>
+            </div>
+            <p className="text-[11.5px] text-[#6B665C]">الدفتر من غير كارت ولا ميعاد — بيرجع لما شقة تناسبه أو برسالة الشهر.{isAdmin ? '' : ' الإدارة هتوافق الأول.'}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {BOOK_REASONS.map((r) => (
+                <button key={r} type="button" onClick={() => setBkWhy(r)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${bkWhy === r ? 'bg-[#141414] text-white border-[#141414]' : 'bg-[#F6F4EF] border-[#E4DFD4]'}`}>{r}</button>
+              ))}
+            </div>
+            <button type="button" disabled={!bkWhy} onClick={() => {
+              onUpdateLead(isAdmin ? approveBook(lead, byName, bkWhy) : requestBook(lead, bkWhy, byName));
+              setBk(false); setBkWhy('');
+              setSaved(isAdmin ? 'اتنقل للدفتر' : 'اتبعت للإدارة — هيتنقل لما توافق');
+              setTimeout(() => setSaved(''), 2500);
+            }} className="w-full rounded-xl py-2.5 bg-[#141414] text-white font-bold text-sm disabled:opacity-40">
+              {isAdmin ? 'انقله للدفتر' : 'ابعت للإدارة'}
+            </button>
+          </div>
+        )
+      )}
+
       {/* 📵 مابيردش — تسجيل بدوسة */}
       {!na && (
         <button type="button" onClick={() => setNa('pick')} className="w-full rounded-xl py-2.5 bg-[#FBEDEA] text-[#C2412D] border border-[#E8C4BC] font-bold text-sm">

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { inBook } from '../../services/clientBook';
 import { formatWhen } from '../common/WhenPicker';
 import { subscribeDailySettings } from '../../services/dailyTasks';
 import { createPortal } from 'react-dom';
@@ -55,7 +56,7 @@ export const LateFixModal: React.FC<{
   const [to, setTo] = useState('');
 
   const now = Date.now();
-  const active = useMemo(() => leads.filter((l) => l.status !== 'closed' && l.status !== 'lost' && l.followUpStatus !== 'completed'), [leads]);
+  const active = useMemo(() => leads.filter((l) => l.status !== 'closed' && l.status !== 'lost' && l.followUpStatus !== 'completed' && !inBook(l)), [leads]);
   const streak = useMemo(() => new Map(active.map((l) => [l.id, noAnswerStreak(l)])), [active]);
   const noAns = useMemo(() => active.filter((l) => (streak.get(l.id) || 0) >= 3), [active, streak]);
   const late = useMemo(() => active.filter((l) => l.nextActionAt && l.nextActionAt <= now && (streak.get(l.id) || 0) < 3), [active, streak]);

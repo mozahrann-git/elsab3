@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { LateFixModal } from './sales/LateFixModal';
 import { callBatchOf } from '../utils/callBatch';
+import { inBook, bookSectionOf, bookRequestOf, bookOf } from '../services/clientBook';
+import { ClientBook } from './crm/ClientBook';
 import { callBatchForPhone } from '../services/dailyTasks';
 import { 
   Lead, 
@@ -162,12 +164,12 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
 }) => {
   // Navigation Tabs matching sidebar items (Properties tab removed)
   /* السيلز بيفتح على «يومي» — مهامه قدامه أول حاجة. الإدارة على المسار. */
-  type CrmTab = 'daily' | 'pipeline' | 'followups' | 'matching' | 'content' | 'leaderboard' | 'notebook';
+  type CrmTab = 'daily' | 'pipeline' | 'followups' | 'book' | 'matching' | 'content' | 'leaderboard' | 'notebook';
   /* التاب اللي كنت فيه بيتفتكر — الريفرش بيرجّعك عليه */
   const [activeTab, setActiveTab] = useState<CrmTab>(() => {
     try {
       const t = sessionStorage.getItem('crm_tab') as CrmTab | null;
-      if (t && ['daily', 'pipeline', 'followups', 'matching', 'content', 'leaderboard', 'notebook'].includes(t) && (t !== 'notebook' || ownerDesk)) return t;
+      if (t && ['daily', 'pipeline', 'followups', 'book', 'matching', 'content', 'leaderboard', 'notebook'].includes(t) && (t !== 'notebook' || ownerDesk)) return t;
     } catch { /* الوضع الخاص */ }
     return 'pipeline';
   });
@@ -420,7 +422,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
      يعني نص ثانية تقفيل على موبايل المندوب كل ما حاجة تتغيّر. */
   const followUpList = useMemo(
     () => scopedLeads
-      .filter((l) => l.followUpStatus !== 'completed' && l.status !== 'closed' && l.status !== 'lost')
+      .filter((l) => l.followUpStatus !== 'completed' && l.status !== 'closed' && l.status !== 'lost' && !inBook(l))
       .sort((a, b) => (a.nextActionAt || Infinity) - (b.nextActionAt || Infinity)),
     [scopedLeads],
   );
@@ -429,6 +431,9 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
      على اختيار «كل الفريق» أو مندوب معيّن، وللسيلز على عملاؤه. */
   const [lateOnly, setLateOnly] = useState(false);
   const [lateFixOpen, setLateFixOpen] = useState(false);
+  /* 📒 الدفتر: كام عميل فيه، وكام طلب نقل مستني الإدارة */
+  const bookCount = useMemo(() => scopedLeads.filter((l) => bookSectionOf(l)).length, [scopedLeads]);
+  const bookReqCount = useMemo(() => scopedLeads.filter((l) => bookRequestOf(l) && !bookOf(l)).length, [scopedLeads]);
   const lateCount = useMemo(
     () => followUpList.filter((l) => followUpState(l.nextActionAt, l.followUpStatus) === 'late').length,
     [followUpList],
@@ -896,6 +901,23 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
             </button>
 
             <button
+              onClick={() => { setActiveTab('book'); setIsMobileMenuOpen(false); }}
+              className={`w-full p-2.5 rounded-xl text-right flex items-center justify-between text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'book' ? 'bg-[#A07A26] text-white shadow-xs' : 'text-stone-300 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="text-[15px] leading-none">📒</span>
+                <span>دفتر العملاء</span>
+              </div>
+              {isAdmin && bookReqCount > 0 ? (
+                <span className="text-[10px] bg-rose-600 text-white px-2 py-0.5 rounded-full font-bold">{bookReqCount}</span>
+              ) : bookCount > 0 ? (
+                <span className="text-[10px] bg-white/10 text-stone-300 px-2 py-0.5 rounded-full font-bold">{bookCount}</span>
+              ) : null}
+            </button>
+
+            <button
               onClick={() => {
                 setActiveTab('matching');
                 setIsMobileMenuOpen(false);
@@ -1019,13 +1041,14 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
               ['daily', isAdmin ? 'مهام الفريق' : 'مهامي النهارده', <CheckCircle2 key="i" size={19} />, 0],
               ['pipeline', 'مسار العملاء', <Layers key="i" size={19} />, scopedLeads.length],
               ['followups', 'المتابعات', <Calendar key="i" size={19} />, pendingFollowUpsCount],
+              ['book', 'دفتر العملاء', <span key="i" className="text-[17px] leading-none">📒</span>, isAdmin ? bookReqCount : 0],
               ['matching', 'المطابقة', <Target key="i" size={19} />, 0],
               ['content', 'المحتوى والإعلانات', <Target key="i" size={19} />, 0],
               ['leaderboard', 'المتصدرين', <Crown key="i" size={19} />, 0],
               ...(ownerDesk ? [['notebook', 'دفتري', <span key="i" className="text-[17px] leading-none">📝</span>, dueNotes.length]] : []),
             ] as [string, string, React.ReactNode, number][]).map(([id, label, icon, n]) => {
               const on = activeTab === id;
-              const alert = n > 0 && (id === 'followups' || id === 'notebook');
+              const alert = n > 0 && (id === 'followups' || id === 'notebook' || id === 'book');
               return (
                 <button key={id} onClick={() => { setActiveTab(id as CrmTab); setIsMobileMenuOpen(false); }}
                   className={`relative h-[76px] rounded-[20px] p-3 flex flex-col justify-between text-right transition active:scale-[.97] ${id === 'daily' ? `bg-gradient-to-l from-[#E9B949] to-[#F6DE9A] text-[#17150F] ${on ? 'ring-2 ring-[#17150F]' : ''}` : on ? 'bg-[#17150F] text-[#F5F0E6]' : 'bg-[#FFFDF8] border border-[#E7DFCF]'}`}>
@@ -1180,6 +1203,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
             { id: 'daily', label: isAdmin ? 'مهام الفريق' : 'يومي' },
             { id: 'pipeline', label: 'مسار العملاء' },
             { id: 'followups', label: 'المتابعات' },
+            { id: 'book', label: `📒 الدفتر${isAdmin && bookReqCount ? ` (${bookReqCount})` : ''}` },
             { id: 'matching', label: 'المطابقة الذكية' },
             { id: 'content', label: 'المحتوى والإعلانات' },
             { id: 'leaderboard', label: 'المتصدرين' },
@@ -1415,7 +1439,8 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
               {CRM_PIPELINE_STAGES
                 .filter((st) => activeMobileStageFilter === 'all' || activeMobileStageFilter === st.id)
                 .map((st) => {
-                  const stageLeads = filteredLeads.filter((l) => l.status === st.id);
+                  /* 📒 اللي في الدفتر مالهوش كارت في المسار */
+                  const stageLeads = filteredLeads.filter((l) => l.status === st.id && !inBook(l));
                   const sTone = stageTone(st.id);
 
                   return (
@@ -1779,6 +1804,15 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
         {/* ========================================================= */}
         {/* TAB 3: SMART MATCHING (Exact Match with Screenshot 1) */}
         {/* ========================================================= */}
+        {activeTab === 'book' && (
+          <ClientBook
+            leads={scopedLeads} properties={properties} agents={agents}
+            isAdmin={!!isAdmin} actorName={actorName}
+            agentId={isAdmin ? (viewAgentId === 'all' ? null : viewAgentId) : (currentSalesAgent?.id || null)}
+            onUpdateLead={onUpdateLead} onAddLead={onAddLead} onOpenLead={(l) => setSelectedLeadForDetails(l)}
+          />
+        )}
+
         {activeTab === 'matching' && (
           <div className="space-y-4 sm:space-y-5 flex-1 pt-1 max-w-4xl mx-auto w-full">
             

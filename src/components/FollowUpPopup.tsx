@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { inBook } from '../services/clientBook';
 import { markNoAnswer, naNextAt } from '../utils/noAnswer';
 import { createPortal } from 'react-dom';
 import { Bell, BellRing, Phone, MessageCircle, Clock, CheckCircle2 } from 'lucide-react';
@@ -94,7 +95,7 @@ export const FollowUpPopup: React.FC<Props> = ({ leads, currentAgentId, seeAll, 
     const now = Date.now();
     return mine
       .filter((l) => typeof l.nextActionAt === 'number' && l.nextActionAt! <= now)
-      .filter((l) => l.followUpStatus !== 'completed' && l.status !== 'closed' && l.status !== 'lost')
+      .filter((l) => l.followUpStatus !== 'completed' && l.status !== 'closed' && l.status !== 'lost' && !inBook(l))
       .filter((l) => !seen.has(`${l.id}:${l.nextActionAt}`))
       .filter((l) => (hold.get(`${l.id}:${l.nextActionAt}`) || 0) <= now)
       .sort((a, b) => (a.nextActionAt || 0) - (b.nextActionAt || 0));

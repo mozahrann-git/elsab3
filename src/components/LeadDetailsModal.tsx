@@ -1,4 +1,5 @@
 import { LeadActionPanel } from './LeadActionPanel';
+import { bookOf } from '../services/clientBook';
 import { callBatchOf } from '../utils/callBatch';
 import { ViewingRequestForm } from './crm/ViewingRequestForm';
 import { WhenPicker, formatWhen, relTime } from './common/WhenPicker';
@@ -276,7 +277,13 @@ export const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({
           )}
           {/* الأكشن الجاي + نقل إلى */}
           {/* اسم اللي عمل الأكشن فعلاً — كان بيتكتب اسم صاحب العميل حتى لو الإدارة هي اللي سجّلت */}
-          <LeadActionPanel lead={lead} stages={STAGES} byName={currentUserName || agents.find((x) => x.id === lead.assignedAgentId)?.name || 'الفريق'} onUpdateLead={onUpdateLead} />
+          {bookOf(lead) ? (
+            <p className="rounded-xl px-3 py-2.5 text-sm font-bold bg-[#F6F4EF] border border-[#ECE8DF] text-[#141414]">
+              📒 العميل ده في الدفتر — «{bookOf(lead)!.reason}». لو عايز ترجّعه كارت، من تاب «دفتر العملاء» ← «نزّله متابعة».
+            </p>
+          ) : (
+            <LeadActionPanel lead={lead} stages={STAGES} isAdmin={!!isAdmin} byName={currentUserName || agents.find((x) => x.id === lead.assignedAgentId)?.name || 'الفريق'} onUpdateLead={onUpdateLead} />
+          )}
 
           {/* تعديل الميزانية بيمر على الإدارة */}
           <BudgetChangeBox

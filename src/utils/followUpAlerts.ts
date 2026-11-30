@@ -1,4 +1,5 @@
 import { Lead } from '../types';
+import { inBook } from '../services/clientBook';
 import { now as serverNow } from '../services/serverClock';
 
 /*
@@ -117,6 +118,7 @@ export function buildAlerts(leads: Lead[], now = serverNow()): LeadAlert[] {
   const list: LeadAlert[] = [];
 
   leads.forEach((lead) => {
+    if (inBook(lead)) return;   // 📒 اللي في الدفتر مالهوش تنبيهات
     // الليد اللي اتقفل أو ضاع مش محتاج متابعة
     if (lead.status === 'closed' || lead.status === 'lost') return;
 
