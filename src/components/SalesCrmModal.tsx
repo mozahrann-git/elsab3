@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { LateFixModal } from './sales/LateFixModal';
 import { callBatchOf } from '../utils/callBatch';
-import { inBook, bookSectionOf, bookRequestOf, bookOf } from '../services/clientBook';
+import { inBook, bookSectionOf, bookRequestOf, bookOf, approveBook } from '../services/clientBook';
 import { ClientBook } from './crm/ClientBook';
 import { callBatchForPhone } from '../services/dailyTasks';
 import { 
@@ -1330,11 +1330,25 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
 
             {isAdmin && canEdit && leads.filter((l: any) => l.deleteRequest && !l.deleteRequest.resolved).length > 0 && (
               <div className="bg-[#FBEDEA] border border-[#E9B8AE] rounded-2xl p-4 space-y-2">
-                <p className="font-bold text-sm text-[#9A2E1F]">طلبات مسح من الفريق</p>
+                {(() => {
+                  /* طلب المسح ← الدفتر بدل المسح: العميل بيفضل عند نفس السيلز في دفتره
+                     (من غير كارت ولا ميعاد) ويرجع لو شقة ناسبته */
+                  const reqs = leads.filter((l: any) => l.deleteRequest && !l.deleteRequest.resolved);
+                  const toBook = (l: any) => onUpdateLead({ ...approveBook(l, actorName, `طلب مسح: ${l.deleteRequest.reason}`), deleteRequest: { ...l.deleteRequest, resolved: true, toBook: true } } as any);
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-bold text-sm text-[#9A2E1F]">طلبات مسح من الفريق ({reqs.length})</p>
+                      <button onClick={() => { if (window.confirm(`${reqs.length} عميل هيتنقلوا لدفتر السيلز بتاعهم بدل ما يتمسحوا. تمام؟`)) { reqs.forEach(toBook); showToast(`اتنقل ${reqs.length} عميل للدفاتر`); } }}
+                        className="px-3 py-2 rounded-xl bg-[#141414] text-white text-xs font-bold">📒 حطهم كلهم في الدفاتر</button>
+                    </div>
+                  );
+                })()}
                 {leads.filter((l: any) => l.deleteRequest && !l.deleteRequest.resolved).map((l: any) => (
                   <div key={l.id} className="flex flex-wrap justify-between items-center gap-2 bg-white rounded-xl p-3">
                     <div className="text-xs"><b className="text-sm">{l.name}</b> · {l.assignedAgentName}<br />{l.deleteRequest.by}: {l.deleteRequest.reason}</div>
                     <div className="flex gap-2">
+                      <button onClick={() => { onUpdateLead({ ...approveBook(l, actorName, `طلب مسح: ${l.deleteRequest.reason}`), deleteRequest: { ...l.deleteRequest, resolved: true, toBook: true } } as any); showToast(`${l.name} اتنقل لدفتر ${l.assignedAgentName || 'السيلز'}`); }}
+                        className="px-3 py-2 rounded-xl bg-[#141414] text-white text-xs font-bold">📒 الدفتر</button>
                       <button onClick={() => adminDeleteLead(l)} className="px-3 py-2 rounded-xl bg-[#C2412D] text-white text-xs font-bold">موافقة ومسح</button>
                       <button onClick={() => onUpdateLead({ ...l, deleteRequest: { ...l.deleteRequest, resolved: true } })} className="px-3 py-2 rounded-xl bg-[#F6F4EF] text-xs font-bold">رفض</button>
                     </div>
