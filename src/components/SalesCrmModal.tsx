@@ -43,8 +43,7 @@ import {
   MapPin,
   DollarSign,
   AlertCircle,
-  AlertTriangle,
-} from 'lucide-react';
+  AlertTriangle, BookOpen } from 'lucide-react';
 import { UnitThumb } from './crm/UnitThumb';
 import { CampaignLeadsModal } from './crm/CampaignLeadsModal';
 import { saveDraft, loadDraft, clearDraft } from '../utils/uiSession';
@@ -454,6 +453,8 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
   }, [isOpen, isAdmin, currentSalesAgent?.id]);
   /* 📒 الدفتر: كام عميل فيه، وكام طلب نقل مستني الإدارة */
   const bookCount = useMemo(() => scopedLeads.filter((l) => bookSectionOf(l)).length, [scopedLeads]);
+  /* عدد مسار العملاء = عدد الكروت اللي فيه فعلاً (من غير اللي في الدفتر) */
+  const pipelineCount = scopedLeads.length - bookCount;
   const bookReqCount = useMemo(() => scopedLeads.filter((l) => bookRequestOf(l) && !bookOf(l)).length, [scopedLeads]);
   const lateCount = useMemo(
     () => followUpList.filter((l) => followUpState(l.nextActionAt, l.followUpStatus) === 'late').length,
@@ -895,7 +896,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
                 <span>مسار العملاء (Kanban)</span>
               </div>
               <span className="text-[10px] bg-black/20 px-2 py-0.5 rounded-full font-mono">
-                {scopedLeads.length}
+                {pipelineCount}
               </span>
             </button>
 
@@ -928,7 +929,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <span className="text-[15px] leading-none">📒</span>
+                <BookOpen size={16} />
                 <span>دفتر العملاء</span>
               </div>
               {isAdmin && bookReqCount > 0 ? (
@@ -1060,9 +1061,9 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
           <div className="px-4 grid grid-cols-2 gap-2">
             {([
               ['daily', isAdmin ? 'مهام الفريق' : 'مهامي النهارده', <CheckCircle2 key="i" size={19} />, 0],
-              ['pipeline', 'مسار العملاء', <Layers key="i" size={19} />, scopedLeads.length],
+              ['pipeline', 'مسار العملاء', <Layers key="i" size={19} />, pipelineCount],
               ['followups', 'المتابعات', <Calendar key="i" size={19} />, pendingFollowUpsCount],
-              ['book', 'دفتر العملاء', <span key="i" className="text-[17px] leading-none">📒</span>, isAdmin ? bookReqCount : 0],
+              ['book', 'دفتر العملاء', <BookOpen key="i" size={19} />, isAdmin ? bookReqCount : 0],
               ['matching', 'المطابقة', <Target key="i" size={19} />, 0],
               ['content', 'المحتوى والإعلانات', <Target key="i" size={19} />, 0],
               ['leaderboard', 'المتصدرين', <Crown key="i" size={19} />, 0],
