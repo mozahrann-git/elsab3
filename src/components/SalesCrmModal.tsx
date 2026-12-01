@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { LateFixModal } from './sales/LateFixModal';
+import { StaffNotice, subscribeMyNotices, markNoticesSeen } from '../services/dailyTasks';
 import { callBatchOf } from '../utils/callBatch';
 import { inBook, bookSectionOf, bookRequestOf, bookOf, approveBook } from '../services/clientBook';
 import { ClientBook } from './crm/ClientBook';
@@ -431,6 +432,26 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
      على اختيار «كل الفريق» أو مندوب معيّن، وللسيلز على عملاؤه. */
   const [lateOnly, setLateOnly] = useState(false);
   const [lateFixOpen, setLateFixOpen] = useState(false);
+  /* 🔔 إشعارات الإدارة (أرقام جديدة) */
+  const [notices, setNotices] = useState<StaffNotice[]>([]);
+  const [openCallsTick, setOpenCallsTick] = useState(0);
+  useEffect(() => {
+    if (!isOpen || isAdmin || !currentSalesAgent?.id) { setNotices([]); return; }
+    return subscribeMyNotices(currentSalesAgent.id, (l) => {
+      setNotices(l);
+      /* إشعار المتصفح مرة واحدة لكل رفع */
+      try {
+        const key = 'elsab3_notices_pinged';
+        const done = new Set<string>(JSON.parse(localStorage.getItem(key) || '[]'));
+        const fresh = l.filter((x) => !done.has(x.id));
+        if (fresh.length && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          new Notification('📞 أرقام جديدة', { body: `الإدارة رفعتلك ${fresh.reduce((t, x) => t + x.count, 0)} رقم جديد — افتح المكالمات` });
+        }
+        fresh.forEach((x) => done.add(x.id));
+        localStorage.setItem(key, JSON.stringify([...done].slice(-50)));
+      } catch { /* */ }
+    });
+  }, [isOpen, isAdmin, currentSalesAgent?.id]);
   /* 📒 الدفتر: كام عميل فيه، وكام طلب نقل مستني الإدارة */
   const bookCount = useMemo(() => scopedLeads.filter((l) => bookSectionOf(l)).length, [scopedLeads]);
   const bookReqCount = useMemo(() => scopedLeads.filter((l) => bookRequestOf(l) && !bookOf(l)).length, [scopedLeads]);
@@ -1233,6 +1254,27 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
             </button>
           ))}
         </div>
+
+        {/* 🔔 الإدارة رفعتلك أرقام جديدة — بيفضل ظاهر لحد ما يفتحه */}
+        {!isAdmin && notices.length > 0 && (
+          <div className="mb-4 rounded-[20px] border border-[#EBD9A6] bg-[#FBF5E6] px-4 py-3 flex flex-wrap items-center gap-3" dir="rtl">
+            <span className="w-10 h-10 rounded-2xl bg-[#A07A26] text-white flex items-center justify-center shrink-0 text-[18px]">📞</span>
+            <div className="flex-1 min-w-[180px]">
+              <p className="font-bold text-[15px] text-[#17150F]">
+                الإدارة رفعتلك {notices.reduce((t, x) => t + x.count, 0)} رقم جديد
+              </p>
+              <p className="text-[12px] text-[#6E5418]">
+                {notices.map((x) => `${x.batch} (${x.count})`).join(' · ')} — في «مهامي النهارده» ← المكالمات
+              </p>
+            </div>
+            <div className="flex gap-1.5">
+              <button onClick={() => { markNoticesSeen(notices.map((x) => x.id)).catch(() => {}); setActiveTab('daily'); setOpenCallsTick((t) => t + 1); }}
+                className="h-10 px-4 rounded-full bg-[#17150F] text-[#F5F0E6] text-[13px] font-bold">افتح الأرقام</button>
+              <button onClick={() => markNoticesSeen(notices.map((x) => x.id)).catch(() => {})}
+                className="h-10 px-3 rounded-full border border-[#E7DFCF] bg-white text-[13px] font-bold text-[#6F695D]">تمام</button>
+            </div>
+          </div>
+        )}
 
         {/* ========================================================= */}
         {/* TAB 1: KANBAN BOARD & PIPELINE */}
@@ -2130,6 +2172,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
                 properties={properties} leads={leads} currentAgent={currentSalesAgent}
                 viewingRequests={viewingRequests} onAddLead={onAddLead} onUpdateLead={onUpdateLead}
                 onGo={(t) => setActiveTab(t)}
+                openCallsTick={openCallsTick}
               />
             )}
           </div>

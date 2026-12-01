@@ -547,7 +547,35 @@ export async function uploadNumbers(
     });
     await b.commit();
   }
+  /* 🔔 إشعار لكل سيلز: «الإدارة رفعتلك X رقم جديد» — بيظهر فوق في الـ CRM لحد ما يفتحه */
+  if (fresh.length) {
+    const per = new Map<string, number>();
+    fresh.forEach((_, i) => { const a = agents[i % agents.length]; per.set(a.id, (per.get(a.id) || 0) + 1); });
+    const nb = writeBatch(db);
+    per.forEach((count, agentId) => {
+      const ref = doc(collection(db, 'staff_notices'));
+      nb.set(ref, { id: ref.id, to: agentId, kind: 'numbers', count, batch: batchName || 'دفعة', at: now, seen: false });
+    });
+    await nb.commit().catch(() => { /* الإشعار جانبي — الأرقام اتوزعت خلاص */ });
+  }
   return { added: fresh.length, dupes, clients, skipped };
+}
+
+/* ============================================================
+   🔔 إشعارات للسيلز من الإدارة (أرقام جديدة اترفعت…)
+   ============================================================ */
+export interface StaffNotice { id: string; to: string; kind: 'numbers'; count: number; batch: string; at: number; seen: boolean }
+export function subscribeMyNotices(agentId: string, cb: (l: StaffNotice[]) => void) {
+  return onSnapshot(
+    query(collection(db, 'staff_notices'), where('to', '==', agentId), where('seen', '==', false), limit(20)),
+    (snap) => cb(snap.docs.map((d) => d.data() as StaffNotice).sort((a, b) => b.at - a.at)),
+    () => cb([]),
+  );
+}
+export async function markNoticesSeen(ids: string[]) {
+  const b = writeBatch(db);
+  ids.forEach((id) => b.update(doc(db, 'staff_notices', id), { seen: true, seenAt: Date.now() }));
+  await b.commit();
 }
 
 /* ============================================================

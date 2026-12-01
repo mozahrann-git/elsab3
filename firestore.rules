@@ -274,6 +274,14 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
     }
 
+    /* 🔔 إشعارات للسيلز من الإدارة: الإدارة بتكتب، والسيلز بيقرا ويعلّم «اتشاف» بس */
+    match /staff_notices/{id} {
+      allow create, delete: if isAdmin() || isBoss();
+      allow read: if isStaff() || isAdmin() || isBoss();
+      allow update: if (isAdmin() || isBoss())
+        || (isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen', 'seenAt']));
+    }
+
     match /events/{id} {
       allow create: if true;
       allow read: if isOps() || isStaff() || isBoss() || isMkt();

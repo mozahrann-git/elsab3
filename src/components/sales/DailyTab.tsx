@@ -79,9 +79,11 @@ interface Props {
   onAddLead: (l: Lead) => void;
   onUpdateLead?: (l: Lead) => void;
   onGo: (tab: 'matching' | 'followups' | 'content') => void;
+  /* بيزيد لما السيلز يدوس «افتح الأرقام» من الإشعار ← المكالمات تفتح */
+  openCallsTick?: number;
 }
 
-export const DailyTab: React.FC<Props> = ({ properties, leads, currentAgent, viewingRequests, onAddLead, onUpdateLead, onGo }) => {
+export const DailyTab: React.FC<Props> = ({ properties, leads, currentAgent, viewingRequests, onAddLead, onUpdateLead, onGo, openCallsTick }) => {
   /* عميل جه من المكالمات ← فورم طلبه */
   const [reqLead, setReqLead] = useState<Lead | null>(null);
   const [settings, setSettings] = useState<DailySettings>(DEFAULT_DAILY_SETTINGS);
@@ -112,6 +114,7 @@ export const DailyTab: React.FC<Props> = ({ properties, leads, currentAgent, vie
   const score = dayScore(p, T);
 
   const [section, setSection] = useState<'calls' | null>(null);
+  useEffect(() => { if (openCallsTick) setSection('calls'); }, [openCallsTick]);
   const callsRef = useRef<HTMLDivElement>(null);
   const open = (s: 'calls') => {
     setSection(s);
