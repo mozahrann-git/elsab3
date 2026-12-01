@@ -2853,6 +2853,8 @@ export default function App() {
              ده كان فاضل مفتوح: الجرس والتوست اتظبطوا والبوب-أب لأ،
              فالأدمن كان لسه بينطّ له ١٧٠ متابعة مش بتاعته. */
           seeAll={false}
+          /* الأدمن بيتنبّه بس — شريط صغير يتقفل، مش مجبر يسجّل أكشن ولا «مش دلوقتي» */
+          soft={staffAccess.role === 'admin'}
           onUpdateLead={handleUpdateLead}
           actorName={currentAgent?.name}
           onOpenLead={(lead) => {

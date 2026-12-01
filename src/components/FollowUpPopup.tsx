@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { inBook } from '../services/clientBook';
 import { markNoAnswer, naNextAt } from '../utils/noAnswer';
 import { createPortal } from 'react-dom';
-import { Bell, BellRing, Phone, MessageCircle, Clock, CheckCircle2 } from 'lucide-react';
+import { Bell, BellRing, Phone, MessageCircle, Clock, CheckCircle2, X } from 'lucide-react';
 import { Lead } from '../types';
 import { generateWhatsAppLink, generateCallLink } from '../utils/helpers';
 
@@ -56,6 +56,8 @@ interface Props {
   /* «مش دلوقتي» بيتسجّل على العميل (الإدارة بتشوفه) ومسموح بيه مرتين بس لكل ميعاد */
   onUpdateLead?: (lead: Lead) => void;
   actorName?: string;
+  /* الأدمن: تنبيه صغير بيقول في متابعات وخلاص — مش مجبر يسجّل ولا يأجّل */
+  soft?: boolean;
 }
 
 export const MAX_SNOOZE = 2;
@@ -63,7 +65,7 @@ export const MAX_SNOOZE = 2;
 export const snoozesFor = (lead: Lead) =>
   (((lead as any).activity || []) as any[]).filter((e) => e?.snooze && e.forAt === lead.nextActionAt).length;
 
-export const FollowUpPopup: React.FC<Props> = ({ leads, currentAgentId, seeAll, onOpenLead, onUpdateLead, actorName }) => {
+export const FollowUpPopup: React.FC<Props> = ({ leads, currentAgentId, seeAll, onOpenLead, onUpdateLead, actorName, soft }) => {
   const [due, setDue] = useState<Lead | null>(null);
   const [perm, setPerm] = useState<NotificationPermission | 'unsupported'>(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
@@ -242,7 +244,13 @@ export const FollowUpPopup: React.FC<Props> = ({ leads, currentAgentId, seeAll, 
 
       {/* كارت التنبيه: بيطلع على جنب ومش بيوقف الشاشة. «مش دلوقتي» بتتفتح بعد ٨ ثواني
           عشان يلحق يقرا الملاحظة/الفيدباك قبل ما يأجّل */}
-      {due && createPortal(<DueCard key={`${due.id}:${due.nextActionAt}`} lead={fresh(due)} more={dueList.length - 1}
+      {soft && due && createPortal(
+        <SoftNote count={dueList.length} lead={fresh(due)}
+          onOpen={() => { const l = fresh(due); dismiss(due); onOpenLead(l); }}
+          onClose={() => { setSeen((prev) => { const next = new Set<string>(prev); [...dueList, due].forEach((l) => next.add(`${l.id}:${l.nextActionAt}`)); try { sessionStorage.setItem(SEEN_KEY, JSON.stringify([...next])); } catch { /* */ } return next; }); setDue(null); }} />,
+        document.body,
+      )}
+      {!soft && due && createPortal(<DueCard key={`${due.id}:${due.nextActionAt}`} lead={fresh(due)} more={dueList.length - 1}
         snoozesLeft={MAX_SNOOZE - snoozesFor(fresh(due))}
         onNoAnswer={onUpdateLead ? () => { const l = fresh(due); dismiss(l); if (stillDue(l)) onUpdateLead(markNoAnswer(l, actorName || l.assignedAgentName || '—')); } : undefined}
         onLater={() => later(due)} onOpen={() => { const l = fresh(due); dismiss(due); onOpenLead(l); }}
@@ -252,6 +260,20 @@ export const FollowUpPopup: React.FC<Props> = ({ leads, currentAgentId, seeAll, 
 };
 
 export default FollowUpPopup;
+
+/* الأدمن: شريط صغير — كام متابعة فاتت، وأولها لمين ومع مين. يتقفل بدوسة ومن غير ما يتسجّل حاجة */
+const SoftNote: React.FC<{ count: number; lead: Lead; onOpen: () => void; onClose: () => void }> = ({ count, lead, onOpen, onClose }) => (
+  <section dir="rtl" role="status" className="fixed z-[90] left-3 right-3 sm:right-auto sm:left-5 sm:w-[360px] bottom-3 sm:bottom-5" style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+    <div className="bg-white rounded-2xl shadow-[0_12px_36px_rgba(20,20,20,0.22)] border border-[#E8D3A6] px-3.5 py-3 flex items-center gap-3">
+      <span className="w-9 h-9 rounded-xl bg-[#A07A26] text-white flex items-center justify-center shrink-0"><Bell size={16} /></span>
+      <button onClick={onOpen} className="flex-1 min-w-0 text-right">
+        <span className="block text-[13px] font-bold text-[#141414] truncate">{count > 1 ? `${count} متابعة فات ميعادها` : 'متابعة فات ميعادها'}</span>
+        <span className="block text-[11.5px] text-[#6B665C] truncate">{lead.name} · مع {lead.assignedAgentName || 'محدش'} — دوس تفتحه</span>
+      </button>
+      <button onClick={onClose} aria-label="اقفل" className="p-1.5 rounded-lg hover:bg-[#F6F4EF] text-[#8C877D]"><X size={16} /></button>
+    </div>
+  </section>
+);
 
 const WAIT = 8;
 const DueCard: React.FC<{ lead: Lead; more: number; snoozesLeft: number; onLater: () => void; onOpen: () => void; onCloseAll?: () => void; onNoAnswer?: () => void }> = ({ lead, more, snoozesLeft, onLater, onOpen, onCloseAll, onNoAnswer }) => {
