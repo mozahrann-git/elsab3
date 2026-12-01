@@ -351,7 +351,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
   const stageCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     CRM_PIPELINE_STAGES.forEach((st) => {
-      counts[st.id] = scopedLeads.filter((l) => l.status === st.id).length;
+      counts[st.id] = scopedLeads.filter((l) => l.status === st.id && !bookSectionOf(l)).length;
     });
     return counts;
   }, [scopedLeads]);
@@ -1461,7 +1461,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
 
             {/* المراحل — كل واحدة بنقطة لونها، والمختارة أسود */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar shrink-0 -mx-1 px-1">
-              {([['all', 'الكل', scopedLeads.length, T.accent] as const, ...CRM_PIPELINE_STAGES.map((st) => [st.id, st.label, stageCounts[st.id] || 0, stageTone(st.id).bg] as const)]).map(([id, label, count, dot]) => {
+              {([['all', 'الكل', scopedLeads.filter((l) => !bookSectionOf(l)).length, T.accent] as const, ...CRM_PIPELINE_STAGES.filter((st) => st.id !== 'lost').map((st) => [st.id, st.label, stageCounts[st.id] || 0, stageTone(st.id).bg] as const)]).map(([id, label, count, dot]) => {
                 const on = activeMobileStageFilter === id;
                 return (
                   <button
@@ -1476,6 +1476,14 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
                   </button>
                 );
               })}
+              {/* 📒 غير المهتمين والمؤجلين بقوا في الدفتر */}
+              {bookCount > 0 && (
+                <button onClick={() => setActiveTab('book')}
+                  className="shrink-0 h-10 px-3.5 rounded-[14px] text-[13px] font-semibold flex items-center gap-1.5 border border-dashed"
+                  style={{ background: 'transparent', color: T.ink, borderColor: T.line }}>
+                  📒 في الدفتر <span className="font-readex text-[11px] opacity-70">{bookCount}</span>
+                </button>
+              )}
             </div>
 
             {/* دليل ألوان التنبيه — اللون معاه كلمة دايماً، وجنبه تكبير/تصغير الكروت */}
@@ -1493,6 +1501,8 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
             {/* لوحة المراحل */}
             <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-4 pt-1 snap-x snap-mandatory no-scrollbar flex-1 items-start">
               {CRM_PIPELINE_STAGES
+                /* «غير مهتم / مؤجل» مالهاش عمود في المسار — كلهم في 📒 الدفتر */
+                .filter((st) => st.id !== 'lost')
                 .filter((st) => activeMobileStageFilter === 'all' || activeMobileStageFilter === st.id)
                 .map((st) => {
                   /* 📒 اللي في الدفتر مالهوش كارت في المسار */
