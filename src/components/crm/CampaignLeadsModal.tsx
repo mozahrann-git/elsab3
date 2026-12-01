@@ -48,13 +48,17 @@ export function parseLine(line: string): Parsed | null {
   const digitsOnly = phone.slice(1);                       // 1012345678
   const loose = digitsOnly.split('').join('[\\s\\-().]*');   // بيمسك الرقم حتى لو متفرّق
   const rest = clean
+    /* لينكات الواتساب وأي لينك (wa.me/2010…) مش جزء من الاسم */
+    .replace(/(?:https?:\/\/)?(?:www\.)?(?:wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com)\/?\S*/gi, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
     .replace(new RegExp(`(?:\\+?2)?0?${loose}`), ' ')
     .replace(/[,\t;|()\-+_]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  // لو اللي فضل أرقام أو نقط بس، مش اسم
-  const name = /[\p{L}]/u.test(rest) ? rest : '';
+  // لو اللي فضل أرقام أو نقط بس، مش اسم — والترقيم في أول السطر (28 / 5)) بيتشال
+  const restClean = rest.replace(/^\s*\d+\s*[).\-]?\s*/, '').replace(/^[–—\-\s]+|[–—\-\s]+$/g, '').trim();
+  const name = /[\p{L}]/u.test(restClean) ? restClean : '';
   return { name: (name || 'عميل من الكامبين').slice(0, 60), phone };
 }
 

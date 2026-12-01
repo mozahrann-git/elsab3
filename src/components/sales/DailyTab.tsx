@@ -211,6 +211,13 @@ export const DailyTab: React.FC<Props> = ({ properties, leads, currentAgent, vie
 /* ============================================================
    المكالمات
    ============================================================ */
+/* أسماء اترفعت غلط زمان («https://wa.me/ 28») — بنعرضها من غير اللينك والترقيم */
+const nm = (x: { name?: string }) => {
+  const t = String(x.name || '').replace(/(?:https?:\/\/)?(?:www\.)?wa\.me\/?\S*/gi, ' ').replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/^\s*\d+\s*[).\-]?\s*/, '').replace(/^[–—\-\s]+|[–—\-\s]+$/g, '').trim();
+  return /[\p{L}]/u.test(t) ? t : 'من غير اسم';
+};
+
 const CallsPanel: React.FC<{
   agentId: string; agentName: string; closeHour: number;
   onAddLead: (l: Lead) => void; onClose: () => void; onRequest: (l: Lead) => void;
@@ -221,6 +228,8 @@ const CallsPanel: React.FC<{
   const [busyId, setBusyId] = useState('');
   const [hot, setHot] = useState<CallNumber | null>(null);
   const [cold, setCold] = useState<CallNumber | null>(null);
+  /* «اتصل دلوقتي» من «مستني يتكلم تاني» ← الرقم بيفتح بزراير النتيجة زي الأرقام اللي فوق */
+  const [early, setEarly] = useState<Set<string>>(new Set());
   const [, tick] = useState(0);
   useEffect(() => subscribeMyNumbers(agentId, (l) => { setList(l); setLoaded(true); }, setErr), [agentId]);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 60000); return () => clearInterval(t); }, []);
@@ -251,7 +260,7 @@ const CallsPanel: React.FC<{
       <div key={x.id} className="border border-[#ECE8DF] rounded-xl p-3 space-y-2">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="min-w-0">
-            <p className="font-bold text-sm truncate">{x.name || 'من غير اسم'}</p>
+            <p className="font-bold text-sm truncate">{nm(x)}</p>
             <p className="font-mono text-xs text-[#6B665C]" dir="ltr">{x.phone}</p>
             {x.status === 'no_answer' && <p className="text-[10.5px] font-bold text-[#A07A26]">مردش {na === 1 ? 'مرة' : na === 2 ? 'مرتين' : `${na} مرات`} · {MAX_NO_ANSWER - na <= 1 ? 'دي آخر محاولة — لو مردش هيتقفل' : `فاضل ${MAX_NO_ANSWER - na} محاولات`}</p>}
             {x.status === 'recall' && <p className="text-[10.5px] font-bold text-[#1F4E9C]">رجعلك تاني · كان قال: {x.reason || 'مش مهتم'}</p>}
@@ -293,13 +302,14 @@ const CallsPanel: React.FC<{
       {later.length > 0 && (
         <div className="space-y-2 pt-1">
           <p className="text-xs font-bold text-[#6B665C]">⏳ مستني يتكلم تاني · {n(later.length)}</p>
-          {later.slice(0, 15).map((x) => (
+          {later.slice(0, 15).map((x) => early.has(x.id) ? row(x) : (
             <div key={x.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#F6F4EF] px-3 py-2">
               <span className="min-w-0">
-                <span className="block text-[12.5px] font-bold truncate">{x.name || 'من غير اسم'} <span className="font-mono font-medium text-[#6B665C]" dir="ltr">{x.phone}</span></span>
+                <span className="block text-[12.5px] font-bold truncate">{nm(x)} <span className="font-mono font-medium text-[#6B665C]" dir="ltr">{x.phone}</span></span>
                 <span className="block text-[10.5px] text-[#A07A26] font-bold">مردش {(x.noAnswers ?? x.attempts) === 1 ? 'مرة' : 'مرتين'} · {MAX_NO_ANSWER - (x.noAnswers ?? x.attempts) <= 1 ? 'آخر محاولة' : 'المحاولة التانية'} الساعة {hhmm(dueAt(x))}</span>
               </span>
-              <a href={generateCallLink(x.phone)} className="shrink-0 px-2.5 py-1.5 rounded-lg bg-white border border-[#ECE8DF] text-[11px] font-bold">اتصل دلوقتي</a>
+              <a href={generateCallLink(x.phone)} onClick={() => setEarly((s) => new Set(s).add(x.id))}
+                className="shrink-0 px-2.5 py-1.5 rounded-lg bg-white border border-[#ECE8DF] text-[11px] font-bold">اتصل دلوقتي</a>
             </div>
           ))}
         </div>
