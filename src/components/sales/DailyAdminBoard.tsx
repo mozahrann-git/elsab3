@@ -346,10 +346,24 @@ const UploadModal: React.FC<{ agents: SalesAgent[]; settings: DailySettings; lea
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [res]);
 
+  /* أرقام برّه مصر (+966 السعودية، الخليج…) — قبل كده كانت بتتشال على إنها «مش رقم صح» */
+  const intlInLine = (line: string): string[] => {
+    const clean = line.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    const out: string[] = [];
+    const re = /(?:\+|00)\s?(\d(?:[\s\-]?\d){7,14})|(?<!\d)((?:966|971|965|974|968|973)\d{8,9})(?!\d)/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(clean))) {
+      const d = (m[1] || m[2] || '').replace(/\D/g, '');
+      if (d.startsWith('20')) continue;                 // مصري — بيتقري من الناحية التانية
+      if (d.length >= 9 && d.length <= 15 && !out.includes(`+${d}`)) out.push(`+${d}`);
+    }
+    return out;
+  };
   const rows = useMemo(() => {
     const out: { phone: string; name?: string }[] = [];
     text.split(/\r?\n/).forEach((line) => {
-      const all = phonesInLine(line);
+      const eg = phonesInLine(line);
+      const all = eg.length ? eg : intlInLine(line);
       /* سطر فيه رقم واحد: بناخد الاسم كمان. أكتر من رقم: كل رقم لوحده من غير اسم */
       if (all.length > 1) { all.forEach((phone) => out.push({ phone })); return; }
       const p = parseLine(line);
@@ -358,7 +372,12 @@ const UploadModal: React.FC<{ agents: SalesAgent[]; settings: DailySettings; lea
     });
     return out;
   }, [text]);
-  const bad = useMemo(() => text.split(/\r?\n/).filter((l) => l.trim() && !parseLine(l) && !phonesInLine(l).length).length, [text]);
+  /* السطور اللي مفيهاش رقم — بنعرضها عشان تعرف إيه اللي اتشال */
+  const badLines = useMemo(() => text.split(/\r?\n/).filter((l) => l.trim() && !parseLine(l) && !phonesInLine(l).length && !intlInLine(l).length), [text]);
+  const bad = badLines.length;
+  const intlCount = useMemo(() => rows.filter((r) => r.phone.startsWith('+')).length, [rows]);
+  /* النتيجة القديمة بتتمسح أول ما تكتب أرقام جديدة — كانت بتفضل وتلخبط */
+  useEffect(() => { if (text) setRes(null); }, [text]);
 
   const readSheet = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; e.target.value = '';
@@ -405,8 +424,14 @@ const UploadModal: React.FC<{ agents: SalesAgent[]; settings: DailySettings; lea
           className="flex-1 px-3 py-2 bg-[#F6F4EF] border border-[#ECE8DF] rounded-xl text-xs" />
       </div>
       <p className="text-[11px] font-bold text-[#6B665C]">
-        {rows.length} رقم{bad ? ` · ${bad} سطر من غير رقم صح (هيتشال)` : ''} · الرقم المتكرر أو اللي عميل عندنا مش هيتوزع
+        {rows.length} رقم{intlCount ? ` (منهم ${intlCount} برّه مصر)` : ''}{bad ? ` · ${bad} سطر من غير رقم (هيتشال)` : ''} · الرقم المتكرر أو اللي عميل عندنا مش هيتوزع
       </p>
+      {bad > 0 && (
+        <details className="text-[11px] bg-[#FBEDEA] rounded-xl px-3 py-2">
+          <summary className="font-bold text-[#9E2A1B] cursor-pointer">السطور اللي هتتشال ({bad})</summary>
+          <div className="mt-1 space-y-0.5 font-mono text-[#6B665C]" dir="ltr">{badLines.slice(0, 50).map((l, i) => <p key={i}>{l}</p>)}</div>
+        </details>
+      )}
 
       <p className="text-xs font-bold text-[#6B665C]">يتوزعوا بالتساوي على:</p>
       <div className="flex flex-wrap gap-1.5">
