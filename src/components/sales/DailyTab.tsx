@@ -267,7 +267,8 @@ const CallsPanel: React.FC<{
             <p className="font-mono text-xs text-[#6B665C]" dir="ltr">{x.phone}</p>
             {x.status === 'no_answer' && <p className="text-[10.5px] font-bold text-[#A07A26]">مردش {na === 1 ? 'مرة' : na === 2 ? 'مرتين' : `${na} مرات`} · {MAX_NO_ANSWER - na <= 1 ? 'دي آخر محاولة — لو مردش هيتقفل' : `فاضل ${MAX_NO_ANSWER - na} محاولات`}</p>}
             {x.status === 'recall' && <p className="text-[10.5px] font-bold text-[#1F4E9C]">رجعلك تاني · كان قال: {x.reason || 'مش مهتم'}</p>}
-            {x.note && <p className="text-[10px] text-[#8C877D]">{x.note}</p>}
+            {x.source && <p className="text-[10.5px] font-bold text-[#1F4E9C]">🏗 {x.source}</p>}
+            {x.note && <p className="text-[11px] font-bold text-[#6E5418]">📝 طلبه: {x.note}</p>}
           </div>
           <div className="flex gap-1.5">
             <a href={generateCallLink(x.phone)} className="px-3 py-1.5 rounded-xl bg-[#141414] text-white text-xs font-bold flex items-center gap-1"><Phone size={13} />اتصل</a>
@@ -401,6 +402,8 @@ const InterestedForm: React.FC<{
         id: leadId, name: name.trim(), phone: num.phone, status: 'new', source: 'cold_call',
         notes: [], assignedAgentId: agentId, assignedAgentName: agentName, addedByName: agentName, addedById: agentId,
         leadKind: 'old_campaign', callBatch: num.batch, createdAt: new Date().toISOString(), lastContactDate: 'الآن',
+        ...(num.projectCode ? { interestedPropertyCode: num.projectCode } : {}),
+        ...((num.source || num.note) ? { notes: [[num.source ? `المصدر: ${num.source}` : '', num.note ? `طلبه: ${num.note}` : ''].filter(Boolean).join(' · ')] } : {}),
         followUpStatus: 'pending', nextActionAt: at,
         ...(na ? { afterNoAnswer: na } : {}),
         activity: [{ at: Date.now(), by: agentName, outcome: `مكالمة: رد ومهتم (${num.batch})${tag}`, comment: '', nextAt: at }],

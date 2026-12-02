@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Project, subscribeProjects } from '../../services/projectService';
 import { createPortal } from 'react-dom';
 import * as XLSX from 'xlsx';
 import { ChevronLeft, ChevronRight, Settings2, Upload, X, Check, Loader2, AlertTriangle, Users } from 'lucide-react';
@@ -333,6 +334,10 @@ const SettingsModal: React.FC<{ settings: DailySettings; agents: SalesAgent[]; o
 const UploadModal: React.FC<{ agents: SalesAgent[]; settings: DailySettings; leads: Lead[]; onClose: () => void }> = ({ agents, settings, leads, onClose }) => {
   const [text, setText] = useState('');
   const [batch, setBatch] = useState('');
+  /* المشروع أو مصدر الأرقام — بيظهر للسيلز جنب كل رقم */
+  const [source, setSource] = useState('');
+  const [projects, setProjects] = useState<Project[]>([]);
+  useEffect(() => subscribeProjects(setProjects), []);
   const [ids, setIds] = useState<string[]>(settings.agentIds);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -360,15 +365,28 @@ const UploadModal: React.FC<{ agents: SalesAgent[]; settings: DailySettings; lea
     return out;
   };
   const rows = useMemo(() => {
-    const out: { phone: string; name?: string }[] = [];
-    text.split(/\r?\n/).forEach((line) => {
+    const out: { phone: string; name?: string; note?: string }[] = [];
+    text.split(/\r?\n/).forEach((raw) => {
+      /* طلب العميل (اختياري): بعد « - » أو « : » في نفس السطر
+         مثال: أحمد 01001234567 - عايز ٣ غرف الحي الأول */
+      const cut = raw.search(/\s[-–—:|]\s|\s[-–—]$|:\s/);
+      const ph = phonesInLine(raw).length ? phonesInLine(raw) : intlInLine(raw);
+      let line = raw, note = '';
+      if (cut > 0) {
+        const left = raw.slice(0, cut), right = raw.slice(cut).replace(/^\s*[-–—:|]\s*/, '').trim();
+        /* لو الرقم في الناحية الشمال يبقى اللي يمين هو الطلب */
+        /* اللي بعد «-» يبقى طلب لو فيه كلام طلبات (غرف، حي، تقسيط…) — غير كده يبقى الاسم (زي «– أستاذ أحمد») */
+        const looksLikeRequest = /عايز|عاوز|محتاج|طالب|غرف|غرفة|اوض|أوض|الحي|حي |تقسيط|كاش|مليون|ألف|الف|متر|شقة|شقه|دور|مقدم|ميزانية|مشروع|كمبوند|استلام|تشطيب|\d/.test(right);
+        if ((phonesInLine(left).length || intlInLine(left).length) && right && !phonesInLine(right).length && looksLikeRequest) { line = left; note = right; }
+        else if (phonesInLine(right).length && left && !phonesInLine(left).length && /[\p{L}]/u.test(left)) { line = raw; }
+      }
       const eg = phonesInLine(line);
-      const all = eg.length ? eg : intlInLine(line);
+      const all = eg.length ? eg : (ph.length ? intlInLine(line) : []);
       /* سطر فيه رقم واحد: بناخد الاسم كمان. أكتر من رقم: كل رقم لوحده من غير اسم */
-      if (all.length > 1) { all.forEach((phone) => out.push({ phone })); return; }
+      if (all.length > 1) { all.forEach((phone) => out.push({ phone, note: note || undefined })); return; }
       const p = parseLine(line);
-      if (p) out.push({ phone: p.phone, name: p.name === 'عميل من الكامبين' ? '' : p.name });
-      else if (all.length === 1) out.push({ phone: all[0] });
+      if (p) out.push({ phone: p.phone, name: p.name === 'عميل من الكامبين' ? '' : p.name, note: note || undefined });
+      else if (all.length === 1) out.push({ phone: all[0], note: note || undefined });
     });
     return out;
   }, [text]);
@@ -398,7 +416,10 @@ const UploadModal: React.FC<{ agents: SalesAgent[]; settings: DailySettings; lea
       /* رقم العميل ← اسمه ومع مين — عشان نقول الرقم المشال مع مين */
       const known = new Map<string, string>();
       leads.forEach((l) => { const k = normPhone(l.phone); if (k) known.set(k, `عميل: ${l.name || '—'} · مع ${l.assignedAgentName || 'مش متوزع'}`); });
-      const r = await uploadNumbers(rows, chosen, batch.trim() || `دفعة ${new Date().toLocaleDateString('en-GB')}`, known);
+      const src = source.trim();
+      const proj = projects.find((p) => p.name === src || p.code === src);
+      const r = await uploadNumbers(rows, chosen, batch.trim() || `دفعة ${new Date().toLocaleDateString('en-GB')}`, known,
+        { source: proj ? proj.name : src || undefined, projectCode: proj?.code });
       setRes(r); setText('');
     } catch (e) { setErr(errText(e)); }
     finally { setBusy(false); }
@@ -415,7 +436,7 @@ const UploadModal: React.FC<{ agents: SalesAgent[]; settings: DailySettings; lea
         </div>
       )}
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={7}
-        placeholder={'الصق الأسماء والأرقام — كل واحد في سطر\nأحمد 01012345678\n01198765432'}
+        placeholder={'الصق الأسماء والأرقام — كل واحد في سطر\nأحمد 01012345678\n01198765432 - عايز ٣ غرف الحي الأول   ← الطلب بعد «-» (اختياري)'}
         className="w-full px-3 py-2.5 bg-[#F6F4EF] border border-[#ECE8DF] rounded-xl text-sm" />
       <div className="flex gap-2">
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={readSheet} />
@@ -423,8 +444,14 @@ const UploadModal: React.FC<{ agents: SalesAgent[]; settings: DailySettings; lea
         <input value={batch} onChange={(e) => setBatch(e.target.value)} placeholder="اسم الدفعة (مثلاً: كامبين سبتمبر)"
           className="flex-1 px-3 py-2 bg-[#F6F4EF] border border-[#ECE8DF] rounded-xl text-xs" />
       </div>
+      <div>
+        <input value={source} onChange={(e) => setSource(e.target.value)} list="num-src"
+          placeholder="المشروع أو مصدر الأرقام (اختياري) — اختار مشروع أو اكتب مثلاً: جروب فيسبوك"
+          className="w-full px-3 py-2 bg-[#F6F4EF] border border-[#ECE8DF] rounded-xl text-xs" />
+        <datalist id="num-src">{projects.map((p) => <option key={p.id} value={p.name}>{p.code} · {p.neighborhood}</option>)}</datalist>
+      </div>
       <p className="text-[11px] font-bold text-[#6B665C]">
-        {rows.length} رقم{intlCount ? ` (منهم ${intlCount} برّه مصر)` : ''}{bad ? ` · ${bad} سطر من غير رقم (هيتشال)` : ''} · الرقم المتكرر أو اللي عميل عندنا مش هيتوزع
+        {rows.length} رقم{rows.filter((r) => r.note).length ? ` (${rows.filter((r) => r.note).length} معاهم طلب)` : ''}{intlCount ? ` (منهم ${intlCount} برّه مصر)` : ''}{bad ? ` · ${bad} سطر من غير رقم (هيتشال)` : ''} · الرقم المتكرر أو اللي عميل عندنا مش هيتوزع
       </p>
       {bad > 0 && (
         <details className="text-[11px] bg-[#FBEDEA] rounded-xl px-3 py-2">

@@ -361,6 +361,8 @@ export interface CallNumber {
   lastNote?: string;
   leadId?: string;
   greetedAt?: number;          // 📒 رسالة الشهر اتبعتت إمتى
+  source?: string;             // المشروع أو مصدر الأرقام (اختياري وقت الرفع)
+  projectCode?: string;        // لو المصدر مشروع عندنا
   createdAt: number;
 }
 
@@ -502,6 +504,7 @@ export async function uploadNumbers(
   agents: { id: string; name: string }[],
   batchName: string,
   knownPhones: Map<string, string> | Set<string>,
+  extra: { source?: string; projectCode?: string } = {},
 ): Promise<{ added: number; dupes: number; clients: number; skipped: SkippedNumber[] }> {
   if (!agents.length) throw new Error('اختار السيلز اللي هيتوزع عليهم');
   // الأرقام الموجودة قبل كده — عشان رقم مايتوزعش مرتين (ونعرف هو مع مين)
@@ -542,6 +545,7 @@ export async function uploadNumbers(
       b.set(doc(db, 'call_list', id), cleanFirestoreData({
         id, phone: r.phone, name: r.name || undefined, note: r.note || undefined,
         batch: batchName || 'دفعة', assignedTo: a.id, assignedName: a.name,
+        source: extra.source || undefined, projectCode: extra.projectCode || undefined,
         status: 'pending', attempts: 0, createdAt: now,
       }));
     });

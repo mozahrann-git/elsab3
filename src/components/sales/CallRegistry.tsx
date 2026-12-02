@@ -221,7 +221,7 @@ export const CallRegistry: React.FC<{ agents: SalesAgent[]; adminName: string; o
                             {v === 'interested' && (x.wonAfter || 0) > 0 && <span className="text-[10.5px] font-bold text-[#1E7A45]">رد بعد {n(x.wonAfter!)} مردش</span>}
                           </span>
                           <span className="block text-[10.5px] text-[#8C877D] truncate">
-                            {x.assignedName || '—'} · {x.batch}
+                            {x.assignedName || '—'} · {x.batch}{x.source ? ` · 🏗 ${x.source}` : ''}{x.note ? ` · 📝 ${x.note}` : ''}
                             {(v === 'no_answer' || v === 'gave_up') && na ? ` · مردش ${n(na)} من ${MAX_NO_ANSWER}` : ''}
                             {x.reason ? ` · ${x.reason}` : ''}
                             {x.recallAt ? ` · يتكلم تاني ${when(x.recallAt)}` : ''}
