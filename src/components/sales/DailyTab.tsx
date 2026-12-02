@@ -230,6 +230,7 @@ const CallsPanel: React.FC<{
   const [cold, setCold] = useState<CallNumber | null>(null);
   /* «اتصل دلوقتي» من «مستني يتكلم تاني» ← الرقم بيفتح بزراير النتيجة زي الأرقام اللي فوق */
   const [early, setEarly] = useState<Set<string>>(new Set());
+  const [shownN, setShownN] = useState(15);
   const [, tick] = useState(0);
   useEffect(() => subscribeMyNumbers(agentId, (l) => { setList(l); setLoaded(true); }, setErr), [agentId]);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 60000); return () => clearInterval(t); }, []);
@@ -241,7 +242,9 @@ const CallsPanel: React.FC<{
   /* القديم من غير nextAt: بيرجع بعد ٣ ساعات من آخر مكالمة */
   const dueAt = (x: CallNumber) => x.nextAt || ((x.lastAt || 0) + RETRY_HOURS * 3600000);
   const waitingDue = waiting.filter((x) => dueAt(x) <= now);
-  const top = [...back, ...waitingDue, ...fresh].slice(0, 10);
+  /* كل الأرقام بتبان — ١٥ في الأول و«اعرض كمان» (قبل كده كان ١٠ بس والباقي مستخبي) */
+  const allTop = [...back, ...waitingDue, ...fresh];
+  const top = allTop.slice(0, shownN);
   const later = waiting.filter((x) => dueAt(x) > now).sort((a, b) => dueAt(a) - dueAt(b));
 
   const mark = async (x: CallNumber, o: CallOutcome) => {
@@ -298,6 +301,12 @@ const CallsPanel: React.FC<{
         <p className="text-xs font-bold text-[#6B665C] bg-[#F6F4EF] rounded-xl p-3">مفيش أرقام عندك دلوقتي — الإدارة بترفع الأرقام وبتتوزع لوحدها.</p>
       )}
       {top.map(row)}
+      {allTop.length > shownN && (
+        <button onClick={() => setShownN((v) => v + 20)}
+          className="w-full py-2.5 rounded-xl bg-[#F6F4EF] border border-[#ECE8DF] text-xs font-bold">
+          اعرض كمان ({n(allTop.length - shownN)} رقم باقي)
+        </button>
+      )}
 
       {later.length > 0 && (
         <div className="space-y-2 pt-1">
