@@ -28,6 +28,9 @@ export const CallRegistry: React.FC<{ agents: SalesAgent[]; adminName: string; o
   const [agent, setAgent] = useState('');
   const [view, setView] = useState<CallView | ''>('');
   const [batch, setBatch] = useState('');
+  /* يوم الرفع — عشان تطلّع أرقام اترفعت يوم معيّن */
+  const [upDay, setUpDay] = useState('');
+  const [copied, setCopied] = useState('');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState('');
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -41,6 +44,13 @@ export const CallRegistry: React.FC<{ agents: SalesAgent[]; adminName: string; o
 
   const list = all || [];
   const batches = useMemo(() => [...new Set(list.map((x) => x.batch).filter(Boolean))].sort(), [list]);
+  const dayOf = (t?: number) => (t ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(t)) : '');
+  const upDays = useMemo(() => {
+    const m = new Map<string, number>();
+    list.forEach((x) => { const d = dayOf(x.createdAt); if (d) m.set(d, (m.get(d) || 0) + 1); });
+    return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [list]);
+  const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
   const names = useMemo(() => {
     const m = new Map<string, string>();
     list.forEach((x) => x.assignedTo && m.set(x.assignedTo, x.assignedName || x.assignedTo));
@@ -52,9 +62,10 @@ export const CallRegistry: React.FC<{ agents: SalesAgent[]; adminName: string; o
     const s = q.replace(/\D/g, '') || q.trim();
     return list.filter((x) =>
       (!agent || x.assignedTo === agent) && (!view || callView(x) === view) && (!batch || x.batch === batch) &&
+      (!upDay || dayOf(x.createdAt) === upDay) &&
       (!s || x.phone.includes(s) || (x.name || '').includes(q.trim())))
       .sort((a, b) => (b.lastAt || b.createdAt || 0) - (a.lastAt || a.createdAt || 0));
-  }, [list, agent, view, batch, q]);
+  }, [list, agent, view, batch, upDay, q]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {} as Record<string, number>;
@@ -143,6 +154,10 @@ export const CallRegistry: React.FC<{ agents: SalesAgent[]; adminName: string; o
                   <option value="">كل الدفعات</option>
                   {batches.map((b) => <option key={b} value={b}>{b}</option>)}
                 </select>
+                <select value={upDay} onChange={(e) => setUpDay(e.target.value)} className={sel_}>
+                  <option value="">كل أيام الرفع</option>
+                  {upDays.map(([d, c]) => <option key={d} value={d}>{dayLabel(d)} · {c} رقم</option>)}
+                </select>
                 <label className="flex-1 min-w-[160px] flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#ECE8DF]">
                   <Search size={14} className="text-[#8C877D]" />
                   <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="دوّر برقم أو اسم" className="flex-1 min-w-0 bg-transparent text-xs outline-none" />
@@ -169,6 +184,24 @@ export const CallRegistry: React.FC<{ agents: SalesAgent[]; adminName: string; o
                 </div>
                 {msg && <p className="text-xs font-bold text-[#1E7A45]">{msg}</p>}
               </div>
+
+              {/* طلّع الأرقام اللي ظاهرة: نسخ أو ملف */}
+              {shown.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button onClick={() => {
+                    const txt = shown.map((x) => `${x.phone}${x.name ? ` ${x.name}` : ''}`).join('\n');
+                    navigator.clipboard?.writeText(txt).then(() => setCopied(`اتنسخ ${shown.length} رقم ✓`)).catch(() => setCopied('النسخ ماشتغلش — نزّل الملف'));
+                  }} className="px-3 py-2 rounded-xl bg-[#141414] text-white text-xs font-bold">انسخ الأرقام اللي ظاهرة ({shown.length})</button>
+                  <button onClick={() => {
+                    const rowsCsv = [['الرقم', 'الاسم', 'السيلز', 'الحالة', 'الدفعة', 'اترفع'], ...shown.map((x) => [x.phone, x.name || '', x.assignedName || '', VIEW_LABEL[callView(x)], x.batch || '', dayOf(x.createdAt)])];
+                    const csv = '\ufeff' + rowsCsv.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+                    a.download = `ارقام${upDay ? `-${upDay}` : ''}.csv`; a.click();
+                  }} className="px-3 py-2 rounded-xl bg-white border border-[#ECE8DF] text-xs font-bold">نزّلهم ملف إكسيل</button>
+                  {copied && <span className="text-xs font-bold text-[#1E7A45]">{copied}</span>}
+                </div>
+              )}
 
               {/* الأرقام */}
               <div className="space-y-1.5">
