@@ -688,7 +688,8 @@ export async function fetchCrmLeadsFromDb(): Promise<Lead[]> {
     const snapshot = await getDocs(leadsCol);
     const leads: Lead[] = [];
     snapshot.forEach((docSnap) => {
-      leads.push(docSnap.data() as Lead);
+      const l = asLead(docSnap.id, docSnap.data());
+      if (l) leads.push(l);
     });
     return leads;
   } catch (error) {
@@ -701,6 +702,16 @@ export async function fetchCrmLeadsFromDb(): Promise<Lead[]> {
   }
 }
 
+/* مستند عميل ناقص (مثلاً اتكتب فيه تعديل بعد ما العميل اتمسح، فاتعمل
+   مستند فيه الحقول اللي اتعدلت بس من غير id ولا اسم) كان بيوقّع الـ CRM
+   كله بـ «Cannot read properties of undefined (reading 'startsWith')».
+   الـ id بياخده من اسم المستند، والمستند اللي مالوش اسم ولا رقم بيتساب. */
+function asLead(docId: string, d: any): Lead | null {
+  if (!d || typeof d !== 'object') return null;
+  if (!d.name && !d.phone) return null;
+  return { ...d, id: d.id || docId, name: d.name || 'من غير اسم', phone: d.phone || '' } as Lead;
+}
+
 export function subscribeToCrmLeads(
   onUpdate: (leads: Lead[]) => void,
   onError?: (error: unknown, isQuota: boolean) => void
@@ -709,7 +720,8 @@ export function subscribeToCrmLeads(
   return liveListen(leadsCol, (snapshot: any) => {
     const leads: Lead[] = [];
     snapshot.forEach((docSnap: any) => {
-      leads.push(docSnap.data() as Lead);
+      const l = asLead(docSnap.id, docSnap.data());
+      if (l) leads.push(l);
     });
     onUpdate(leads);
   }, onError, '');

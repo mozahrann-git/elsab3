@@ -393,7 +393,7 @@ const UploadModal: React.FC<{ agents: SalesAgent[]; settings: DailySettings; lea
   /* السطور اللي مفيهاش رقم — بنعرضها عشان تعرف إيه اللي اتشال */
   const badLines = useMemo(() => text.split(/\r?\n/).filter((l) => l.trim() && !parseLine(l) && !phonesInLine(l).length && !intlInLine(l).length), [text]);
   const bad = badLines.length;
-  const intlCount = useMemo(() => rows.filter((r) => r.phone.startsWith('+')).length, [rows]);
+  const intlCount = useMemo(() => rows.filter((r) => String(r.phone || '').startsWith('+')).length, [rows]);
   /* النتيجة القديمة بتتمسح أول ما تكتب أرقام جديدة — كانت بتفضل وتلخبط */
   useEffect(() => { if (text) setRes(null); }, [text]);
 

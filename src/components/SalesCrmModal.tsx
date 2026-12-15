@@ -550,7 +550,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
   const viewingsLabel = viewAgentId !== 'all'
     ? `معاينات ${agents.find((a) => a.id === viewAgentId)?.name || ''} النهارده`
     : (isAdmin || isLead) ? 'معاينات الفريق النهارده' : 'معايناتك النهارده';
-  const todayNewRows = scopedLeads.filter((l) => !(l as any).copiedFrom && !(l as any).ownerFbIds && !l.id.startsWith('own_')).filter((l) => {
+  const todayNewRows = scopedLeads.filter((l) => !(l as any).copiedFrom && !(l as any).ownerFbIds && !String(l.id || '').startsWith('own_')).filter((l) => {
     const t = new Date(l.createdAt || l.lastContactDate || 0).getTime();
     return t >= startOfToday.getTime();
   }).sort((a, b) => new Date(b.createdAt || b.lastContactDate || 0).getTime() - new Date(a.createdAt || a.lastContactDate || 0).getTime());
