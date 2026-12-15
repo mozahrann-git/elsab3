@@ -364,7 +364,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                         : 'border-transparent opacity-70 hover:opacity-100'
                     }`}
                   >
-                    <img 
+                    <img loading="lazy" decoding="async" 
                       src={imgUrl} 
                       alt={`مصغرة ${i + 1}`} 
                       className="w-full h-full object-cover" 

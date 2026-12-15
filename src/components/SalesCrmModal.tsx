@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, useDeferredValue } from 'react';
 import { LateFixModal } from './sales/LateFixModal';
 import { StaffNotice, subscribeMyNotices, markNoticesSeen } from '../services/dailyTasks';
 import { callBatchOf } from '../utils/callBatch';
@@ -330,8 +330,10 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
   // Filtered Leads
   /* البحث واحد لكل الشاشات (مسار العملاء والمتابعات).
      الرقم بيتقارن بآخر ١٠ أرقام — عشان 012… و 2012… و +20 12… يطلعوا نفس العميل */
+  /* البحث بيشتغل بعد الكتابة بلحظة — الخانة نفسها مابتتقلش وإنت بتكتب */
+  const searchQ = useDeferredValue(leadSearchQuery);
   const matchesSearch = useCallback((l: Lead) => {
-    const q = leadSearchQuery.trim().toLowerCase();
+    const q = searchQ.trim().toLowerCase();
     if (!q) return true;
     const qd = q.replace(/\D/g, '');
     const pd = String(l.phone || '').replace(/\D/g, '');
@@ -340,11 +342,11 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
       (l.interestedPropertyCode && l.interestedPropertyCode.toLowerCase().includes(q)) ||
       (l.preferredNeighborhood && l.preferredNeighborhood.toLowerCase().includes(q)) ||
       (l.followUpNote && l.followUpNote.toLowerCase().includes(q));
-  }, [leadSearchQuery]);
+  }, [searchQ]);
   const filteredLeads = useMemo(() => {
-    if (!leadSearchQuery.trim()) return scopedLeads;
+    if (!searchQ.trim()) return scopedLeads;
     return scopedLeads.filter(matchesSearch);
-  }, [scopedLeads, leadSearchQuery, matchesSearch]);
+  }, [scopedLeads, searchQ, matchesSearch]);
 
   // Count leads per stage
   const stageCounts = useMemo(() => {
@@ -465,6 +467,11 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
     [followUpList, lateOnly, matchesSearch],
   );
 
+  /* الكروت بتترسم على دفعات (٣٠ ٣٠) — رسم ١٥٠ كارت مرة واحدة كان بيهنّج الموبايل */
+  const BATCH = 30;
+  const [colLimit, setColLimit] = useState<Record<string, number>>({});
+  const [fuLimit, setFuLimit] = useState(BATCH);
+  useEffect(() => { setColLimit({}); setFuLimit(BATCH); }, [leadSearchQuery, viewAgentId, lateOnly]);
   /* المطابقة لكل عميل تقيلة (كل عميل × كل الشقق). كانت بتتعاد لكل
      الـ٤٠٠ عميل مع كل تعديل على أي عميل — حتى لو إنت في تبويب تاني —
      فالـ CRM كان بيهنج ثانية أو اتنين على الموبايل مع كل نقلة.
@@ -476,7 +483,8 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
     if (activeTab !== 'followups') return m;
     const cache = matchCacheRef.current;
     if (cache.props !== properties) { cache.props = properties; cache.byLead = new Map(); }
-    followUpList.forEach((l) => {
+    /* اللي ظاهر على الشاشة بس */
+    shownFollowUps.slice(0, fuLimit).forEach((l) => {
       try {
         const b = readBrief(l);
         const sig = JSON.stringify(b);
@@ -493,7 +501,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
       } catch { m.set(l.id, []); }
     });
     return m;
-  }, [followUpList, properties, activeTab]);
+  }, [shownFollowUps, fuLimit, properties, activeTab]);
 
   const [toast, setToast] = useState('');
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
@@ -1546,7 +1554,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
                             مفيش عملاء في المرحلة دي
                           </div>
                         ) : (
-                          stageLeads.map((lead) => {
+                          stageLeads.slice(0, colLimit[st.id] || BATCH).map((lead) => {
                           const tone = toneStyle(lead);
                           /* لون الكارت = المرحلة. التنبيهات (فريش / كامبين / تحديث سارة) بتغطّي عليه
                              لأنها حاجة لازم تتشاف — ومعاها كلمتها دايماً */
@@ -1684,6 +1692,13 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
                           );
                           })
                         )}
+                        {stageLeads.length > (colLimit[st.id] || BATCH) && (
+                          <button type="button" onClick={() => setColLimit((m) => ({ ...m, [st.id]: (m[st.id] || BATCH) + BATCH }))}
+                            className="w-full py-3 rounded-[18px] text-[12.5px] font-bold border active:scale-[.98] transition"
+                            style={{ background: T.surface, color: T.ink, borderColor: T.line }}>
+                            اعرض كمان · فاضل {stageLeads.length - (colLimit[st.id] || BATCH)}
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -1758,6 +1773,7 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
                 <p className="text-xs font-bold text-[#6B665C] bg-[#F6F4EF] rounded-2xl p-4 text-center">مفيش متابعة بـ «{leadSearchQuery.trim()}» — العميل ممكن يكون في مسار العملاء من غير ميعاد متابعة</p>
               )}
               {shownFollowUps
+                .slice(0, fuLimit)
                 .map((lead) => {
                 const stageObj = CRM_PIPELINE_STAGES.find((s) => s.id === lead.status) || CRM_PIPELINE_STAGES[0];
                 const { b, late, tone, c } = cardLook(lead, stageObj.defaultBadge);
@@ -1878,6 +1894,13 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
                   </div>
                 );
               })}
+              {shownFollowUps.length > fuLimit && (
+                <button type="button" onClick={() => setFuLimit((n) => n + BATCH)}
+                  className="w-full py-3.5 rounded-2xl text-[13px] font-bold border active:scale-[.98] transition"
+                  style={{ background: T.surface, color: T.ink, borderColor: T.line }}>
+                  اعرض كمان · فاضل {shownFollowUps.length - fuLimit}
+                </button>
+              )}
             </div>
           </div>
         )}

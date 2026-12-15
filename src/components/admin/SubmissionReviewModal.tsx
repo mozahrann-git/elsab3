@@ -203,7 +203,7 @@ export const SubmissionReviewModal: React.FC<Props> = ({
               <p className="font-extrabold text-sm text-[#141414]">الصور ({d.images.length})</p>
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {d.images.map((img, i) => (
-                  <img key={i} src={img} alt="" className="w-24 h-20 rounded-lg object-cover border border-[#ECE8DF] shrink-0" />
+                  <img loading="lazy" decoding="async" key={i} src={img} alt="" className="w-24 h-20 rounded-lg object-cover border border-[#ECE8DF] shrink-0" />
                 ))}
               </div>
             </section>

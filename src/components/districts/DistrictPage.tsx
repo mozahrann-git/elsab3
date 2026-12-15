@@ -83,7 +83,7 @@ export const DistrictPage: React.FC<Props> = ({ name, stats, content, properties
     <div className="fixed inset-0 z-[60] bg-[#F6F4EF] overflow-y-auto overflow-x-hidden overscroll-contain w-full max-w-full" dir="rtl">
       {/* الهيرو */}
       <header className="relative bg-[#141414] text-white">
-        {cover && <img src={cover} alt="" className="absolute inset-0 w-full h-full object-cover opacity-30" />}
+        {cover && <img loading="lazy" decoding="async" src={cover} alt="" className="absolute inset-0 w-full h-full object-cover opacity-30" />}
         <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/70 to-[#141414]/30" />
         <div className="relative max-w-6xl mx-auto px-4 sm:px-8 pt-5 pb-10 sm:pb-14">
           <div className="flex justify-between items-center mb-10 sm:mb-16">
@@ -176,7 +176,7 @@ export const DistrictPage: React.FC<Props> = ({ name, stats, content, properties
                     return (
                     <button key={p.id} onClick={() => onOpenProperty(p)} className="snap-start shrink-0 w-56 text-right rounded-2xl bg-white border border-[#ECE8DF] overflow-hidden">
                       <div className="relative w-full h-32">
-                        {cover ? <img src={cover} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full" style={{ background: 'repeating-linear-gradient(135deg,#E7E2D8 0 10px,#EFEBE3 10px 20px)' }} />}
+                        {cover ? <img loading="lazy" decoding="async" src={cover} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full" style={{ background: 'repeating-linear-gradient(135deg,#E7E2D8 0 10px,#EFEBE3 10px 20px)' }} />}
                         {hasVideo && (
                           <span className="absolute bottom-2 right-2 flex items-center gap-1 bg-black/70 text-white text-[10px] font-bold px-2 py-1 rounded-full">
                             <Play size={10} fill="currentColor" />

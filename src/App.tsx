@@ -1,18 +1,12 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, Suspense } from 'react';
+import { lazyPart, useOpenedOnce, PartLoading } from './utils/lazyPart';
 import { trackOpen, trackPing } from './services/staffVisits';
-import { PartnerPortal } from './components/portal/PartnerPortal';
 import { HADABA_WOSTA_NEIGHBORHOODS } from './data/properties';
 import { DistrictGuideSection } from './components/districts/DistrictGuideSection';
 import { DistrictPage } from './components/districts/DistrictPage';
 import { SmartFilterDock } from './components/SmartFilterDock';
 import { subscribeDistrictContent, computeDistrictStats, DistrictContent } from './services/districtService';
 import { OwnerPortalPromo } from './components/OwnerPortalPromo';
-import { CoordinatorPanel } from './components/portal/CoordinatorPanel';
-import { CompanyOwnerPanel } from './components/portal/CompanyOwnerPanel';
-import { MarketingPanel } from './components/portal/MarketingPanel';
-import { FieldFeedbackPage } from './components/portal/FieldFeedbackPage';
-import { SalesFeedbackInbox } from './components/portal/SalesFeedbackInbox';
-import { OfferPublicPage } from './components/sales/OfferPublicPage';
 import { getTrackedLink, logLinkHit } from './services/salesToolsService';
 import { getStaffAccess, StaffAccess } from './services/firebaseService';
 import { linkPropertyToOwner } from './services/portalService';
@@ -67,15 +61,10 @@ import { ResaleSubmissionModal } from './components/ResaleSubmissionModal';
 import { PropertyComparisonModal } from './components/PropertyComparisonModal';
 import { FavoritesModal } from './components/FavoritesModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
-import { AdminDashboardModal } from './components/AdminDashboardModal';
-import { SalesCrmModal } from './components/SalesCrmModal';
 import { SalesLoginModal } from './components/SalesLoginModal';
 import { ClientShowcaseView } from './components/ClientShowcaseView';
 import { ClientAuthModal } from './components/ClientAuthModal';
 import { ClientNotificationModal } from './components/ClientNotificationModal';
-import { FollowUpNotificationsModal } from './components/FollowUpNotificationsModal';
-import { FollowUpPopup } from './components/FollowUpPopup';
-import { FieldCheckInPage } from './components/portal/FieldCheckInPage';
 import { saveUiSession, loadUiSession } from './utils/uiSession';
 import { logEvent } from './services/analyticsService';
 import { OWNER_DESK } from './services/ownerDesk';
@@ -85,8 +74,6 @@ import { passes, passesBedrooms } from './utils/multiFilter';
 import { syncLeadWithViewing, findLeadFor } from './services/viewingSync';
 import { alertCount } from './utils/followUpAlerts';
 import { seedOnce } from './services/seedGuard';
-import { BrokerPortalModal } from './components/BrokerPortalModal';
-import { PartnerPortalsModal } from './components/PartnerPortalsModal';
 import { Footer } from './components/Footer';
 import { LionLogo } from './components/LionLogo';
 import { 
@@ -106,7 +93,6 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { generateCallLink, generateWhatsAppLink, formatPrice } from './utils/helpers';
-import { ExcelImportModal } from './components/ExcelImportModal';
 import { captureRef, creditCode, logStep } from './services/referralService';
 import { syncClock, deviceSkewMinutes } from './services/serverClock';
 import {
@@ -163,6 +149,23 @@ import {
   savePropertyPrivateOwner,
   signOutToGuest
 } from './services/firebaseService';
+
+/* بتتحمّل لما تتفتح بس — شوف utils/lazyPart */
+const PartnerPortal = lazyPart(() => import('./components/portal/PartnerPortal'), 'PartnerPortal');
+const CoordinatorPanel = lazyPart(() => import('./components/portal/CoordinatorPanel'), 'CoordinatorPanel');
+const CompanyOwnerPanel = lazyPart(() => import('./components/portal/CompanyOwnerPanel'), 'CompanyOwnerPanel');
+const MarketingPanel = lazyPart(() => import('./components/portal/MarketingPanel'), 'MarketingPanel');
+const FieldFeedbackPage = lazyPart(() => import('./components/portal/FieldFeedbackPage'), 'FieldFeedbackPage');
+const SalesFeedbackInbox = lazyPart(() => import('./components/portal/SalesFeedbackInbox'), 'SalesFeedbackInbox');
+const OfferPublicPage = lazyPart(() => import('./components/sales/OfferPublicPage'), 'OfferPublicPage');
+const AdminDashboardModal = lazyPart(() => import('./components/AdminDashboardModal'), 'AdminDashboardModal');
+const SalesCrmModal = lazyPart(() => import('./components/SalesCrmModal'), 'SalesCrmModal');
+const FollowUpNotificationsModal = lazyPart(() => import('./components/FollowUpNotificationsModal'), 'FollowUpNotificationsModal');
+const FollowUpPopup = lazyPart(() => import('./components/FollowUpPopup'), 'FollowUpPopup');
+const FieldCheckInPage = lazyPart(() => import('./components/portal/FieldCheckInPage'), 'FieldCheckInPage');
+const BrokerPortalModal = lazyPart(() => import('./components/BrokerPortalModal'), 'BrokerPortalModal');
+const PartnerPortalsModal = lazyPart(() => import('./components/PartnerPortalsModal'), 'PartnerPortalsModal');
+const ExcelImportModal = lazyPart(() => import('./components/ExcelImportModal'), 'ExcelImportModal');
 
 const DEFAULT_FOOTER_CONFIG: FooterConfig = {
   branchAddress: 'فرع الهضبة الوسطى: الحي الثاني، بجوار مدرسة منارة المستقبل، المقطم',
@@ -1407,6 +1410,15 @@ export default function App() {
     else if (s.screen === 'sales_notifications' && (isAdminLoggedIn || isSalesLoggedIn)) setIsSalesNotificationsOpen(true);
   }, [isAdminLoggedIn, isSalesLoggedIn, staffAccess]);
 
+  /* الشاشات الكبيرة مابتتحمّلش غير أول مرة تتفتح */
+  const adminEver = useOpenedOnce(isAdminDashboardOpen);
+  const excelEver = useOpenedOnce(isExcelImportOpen);
+  const crmEver = useOpenedOnce(isCrmOpen);
+  const notifEver = useOpenedOnce(isSalesNotificationsOpen);
+  const brokerEver = useOpenedOnce(isBrokerPortalOpen);
+  const partnersEver = useOpenedOnce(isPartnerPortalsOpen);
+  const fbInboxEver = useOpenedOnce(activePortal === 'sales_feedback');
+
   const handleUpdateLead = (updatedLead: Lead) => {
     /* علامة "فريش" بتتشال أول ما حد يتحرّك على الليد فعلاً:
        يسجّل نشاط، أو ينقله من خانة "جديد". */
@@ -2616,7 +2628,7 @@ export default function App() {
       />
 
       {/* 7. Full Admin Dashboard (Add/Edit/Delete Properties with 5 photos, Review Owner Submissions, Track Clicks) */}
-      <AdminDashboardModal
+      {adminEver && <Suspense fallback={<PartLoading />}><AdminDashboardModal
         viewingRequests={allViewingRequests}
         onCleanupDemo={{
           deleteAgents: async (ids) => {
@@ -2689,10 +2701,10 @@ export default function App() {
           setIsAdminDashboardOpen(false);
           setIsBrokerPortalOpen(true);
         }}
-      />
+      /></Suspense>}
 
       {/* Excel Import Modal (Accessible globally) */}
-      <ExcelImportModal
+      {excelEver && <Suspense fallback={<PartLoading />}><ExcelImportModal
         isOpen={isExcelImportOpen}
         onClose={() => setIsExcelImportOpen(false)}
         currentProperties={properties}
@@ -2700,10 +2712,10 @@ export default function App() {
         onClearAllProperties={handleClearAllProperties}
         onRestoreDemoProperties={handleRestoreDemoProperties}
         adminPassword={adminCredentials.password}
-      />
+      /></Suspense>}
 
       {/* 8. Gamified Sales CRM Modal */}
-      <SalesCrmModal
+      {crmEver && <Suspense fallback={<PartLoading />}><SalesCrmModal
         isOpen={isCrmOpen}
         onClose={() => setIsCrmOpen(false)}
         properties={properties}
@@ -2727,7 +2739,7 @@ export default function App() {
         onSendEmergencyAlert={handleSendEmergencyAlert}
         onSelectProperty={(prop) => setSelectedProperty(prop)}
         viewingRequests={allViewingRequests}
-      />
+      /></Suspense>}
 
       {/* Sales Agent Email Login Modal */}
       <SalesLoginModal
@@ -2748,6 +2760,7 @@ export default function App() {
       {/* أدوات المستشار العقاري اتشالت — نصوصها والتحميل بقوا في بوب أب الشقة جوه الـCRM، وطلب المعاينة من ملف العميل */}
 
       {/* 11. Client Registration & Preferences Modal (Smart Unified Login) */}
+      <Suspense fallback={<PartLoading />}>
       {activePortal === 'owner' && staffAccess && (
         <PartnerPortal mode="owner" access={staffAccess} properties={properties} logoUrl={customLogoUrl}
           onClose={() => setActivePortal(null)} onLogout={() => { signOutToGuest().catch(() => {}); setActivePortal(null); setStaffAccess(null); }}
@@ -2776,6 +2789,7 @@ export default function App() {
           onApproveSubmission={(s) => handleApproveSubmission(s)} onRejectSubmission={handleRejectSubmission}
           onClose={() => setActivePortal(null)} onLogout={() => { signOutToGuest().catch(() => {}); setActivePortal(null); setStaffAccess(null); }} />
       )}
+      </Suspense>
       {openDistrict && (
         <DistrictPage name={openDistrict} stats={districtStats} content={districtContent[openDistrict]} properties={properties} isAdmin={isAdminLoggedIn}
           onClose={() => setOpenDistrict(null)}
@@ -2794,7 +2808,8 @@ export default function App() {
         projectFilter={projectFilter}
         setProjectFilter={setProjectFilter}
       />
-      <SalesFeedbackInbox isOpen={activePortal === 'sales_feedback'} onClose={() => setActivePortal(null)} agentId={activeSalesId} isAdmin={isAdminLoggedIn} />
+      <Suspense fallback={<PartLoading />}>
+      {fbInboxEver && <SalesFeedbackInbox isOpen={activePortal === 'sales_feedback'} onClose={() => setActivePortal(null)} agentId={activeSalesId} isAdmin={isAdminLoggedIn} />}
       {offerId && <OfferPublicPage offerId={offerId} onClose={() => { setOfferId(null); try { window.history.replaceState({}, '', '/'); } catch { /* */ } }} />}
       {checkInAgentId && (
         <FieldCheckInPage
@@ -2804,6 +2819,7 @@ export default function App() {
       )}
 
       {showFieldFeedback && feedbackTripId && <FieldFeedbackPage tripId={feedbackTripId} onClose={() => { setShowFieldFeedback(false); try { window.history.replaceState({}, '', '/'); } catch { /* */ } }} />}
+      </Suspense>
 
       <ClientAuthModal
         isOpen={isClientAuthOpen}
@@ -2848,6 +2864,7 @@ export default function App() {
 
       {/* 13. Sales Follow-Ups & Notifications Modal */}
       {/* تنبيه المتابعة المنبثق — بيظهر لوحده أول ما الميعاد يعدّي */}
+      <Suspense fallback={null}>
       {staffAccess && (staffAccess.role === 'sales' || staffAccess.role === 'admin') && (
         <FollowUpPopup
           leads={crmLeads}
@@ -2868,7 +2885,7 @@ export default function App() {
         />
       )}
 
-      <FollowUpNotificationsModal
+      {notifEver && <FollowUpNotificationsModal
         isOpen={isSalesNotificationsOpen}
         onClose={() => setIsSalesNotificationsOpen(false)}
         leads={crmLeads}
@@ -2882,7 +2899,8 @@ export default function App() {
           setPendingLeadId(lead.id);
           setIsCrmOpen(true);
         }}
-      />
+      />}
+      </Suspense>
 
       {/* 14. Neighborhood Price Heatmap & Market Index Modal */}
       <PriceHeatmapModal
@@ -2912,7 +2930,8 @@ export default function App() {
       />
 
       {/* 16. Mobile-First Broker Portal Modal (Matching Screenshots) */}
-      <BrokerPortalModal
+      <Suspense fallback={<PartLoading />}>
+      {brokerEver && <BrokerPortalModal
         isOpen={isBrokerPortalOpen}
         onClose={() => { setIsBrokerPortalOpen(false); setInspectingBrokerId(null); }}
         properties={properties}
@@ -2920,16 +2939,17 @@ export default function App() {
         onAddUnit={() => { setIsBrokerPortalOpen(false); setIsResaleSubmitOpen(true); }}
         inspectBrokerId={inspectingBrokerId}
         onExitInspection={() => { setInspectingBrokerId(null); setIsBrokerPortalOpen(false); }}
-      />
+      />}
 
       {/* 17. Landlord & Partner Portals Modal (Pricing Index & Viewing Feedbacks) */}
-      <PartnerPortalsModal
+      {partnersEver && <PartnerPortalsModal
         isOpen={isPartnerPortalsOpen}
         onClose={() => setIsPartnerPortalsOpen(false)}
         properties={properties}
         logoUrl={customLogoUrl}
         onAddUnit={() => { setIsPartnerPortalsOpen(false); setIsResaleSubmitOpen(true); }}
-      />
+      />}
+      </Suspense>
 
       {sessionExpired && (
         <div className="fixed inset-0 z-[310] bg-black/70 flex items-center justify-center p-4" dir="rtl">

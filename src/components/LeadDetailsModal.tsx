@@ -468,7 +468,7 @@ export const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({
               </div>
 
               <div className="flex items-center gap-3 p-3 bg-[#FAF9F5] border border-[#ECE8DF] rounded-xl">
-                <img
+                <img loading="lazy" decoding="async"
                   src={linkedProperty.images[0]}
                   alt=""
                   className="w-14 h-14 rounded-xl object-cover shrink-0"

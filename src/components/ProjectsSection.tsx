@@ -125,7 +125,7 @@ const ProjectCard: React.FC<{ p: Project; onOpen: () => void; filter?: ProjectFi
       {cover && (
         /* الكارت بياخد مقاس الصورة زي ما هي — مفيش قص ومفيش فراغ */
         <div className="relative w-full">
-          <img src={cover} alt="" className="block w-full h-auto" />
+          <img loading="lazy" decoding="async" src={cover} alt="" className="block w-full h-auto" />
           {hasVideo && (
             <span className="absolute bottom-2 right-2 flex items-center gap-1 bg-black/70 text-white text-[10px] font-bold px-2 py-1 rounded-full">
               <Play size={10} fill="currentColor" /> فيديو
@@ -276,7 +276,7 @@ const ProjectDetail: React.FC<{ p: Project; whatsappNumber?: string; onClose: ()
           {(p.images || []).length > 0 && (
             <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
               {(p.images || []).map((img, i) => (
-                <img key={i} src={img} alt="" className="w-56 h-40 object-cover rounded-2xl border border-[#ECE8DF] shrink-0" />
+                <img loading="lazy" decoding="async" key={i} src={img} alt="" className="w-56 h-40 object-cover rounded-2xl border border-[#ECE8DF] shrink-0" />
               ))}
             </div>
           )}

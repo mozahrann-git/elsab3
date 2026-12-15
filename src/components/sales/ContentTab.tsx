@@ -286,7 +286,7 @@ const VideoCard: React.FC<{ slot: ContentSlot; property?: Property; properties: 
   return (
     <Card tone={done ? undefined : 'gold'}>
       <div className="flex gap-3">
-        {imgOf(p) && <img src={imgOf(p)} alt="" className="w-20 h-20 rounded-xl object-cover shrink-0" />}
+        {imgOf(p) && <img loading="lazy" decoding="async" src={imgOf(p)} alt="" className="w-20 h-20 rounded-xl object-cover shrink-0" />}
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <p className="font-bold font-mono">{slot.code}</p>

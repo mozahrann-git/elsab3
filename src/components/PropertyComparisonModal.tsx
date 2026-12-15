@@ -131,7 +131,7 @@ export const PropertyComparisonModal: React.FC<PropertyComparisonModalProps> = (
                       {/* Top Media & Identification */}
                       <div className="space-y-4">
                         <div className="relative aspect-[16/10] rounded-2xl overflow-hidden bg-stone-950 shadow-md">
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={property.images[0] || 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80'}
                             alt={property.title}
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-104"

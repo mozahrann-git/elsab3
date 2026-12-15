@@ -272,7 +272,7 @@ export const ClientShowcaseView: React.FC<ClientShowcaseViewProps> = ({
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
               >
-                <img 
+                <img loading="lazy" decoding="async" 
                   src={rawImages[activePhotoIdx] || rawImages[0]} 
                   alt={property.title}
                   className="w-full h-full object-cover transition-transform duration-500"
@@ -323,7 +323,7 @@ export const ClientShowcaseView: React.FC<ClientShowcaseViewProps> = ({
                         activePhotoIdx === idx ? 'border-[#9E782F] scale-98 shadow-sm ring-1 ring-[#9E782F]' : 'border-transparent opacity-70 hover:opacity-100'
                       }`}
                     >
-                      <img src={img} alt="" className="w-full h-full object-cover" />
+                      <img loading="lazy" decoding="async" src={img} alt="" className="w-full h-full object-cover" />
                     </button>
                   ))}
                 </div>

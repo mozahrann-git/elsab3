@@ -473,7 +473,7 @@ const MediaBlock: React.FC<{ d: Project; set: (k: keyof Project, v: unknown) => 
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {(d.images || []).map((img, i) => (
               <div key={i} className="relative w-20 h-16 rounded-lg overflow-hidden border border-[#ECE8DF] shrink-0">
-                <img src={img} alt="" className="w-full h-full object-cover" />
+                <img loading="lazy" decoding="async" src={img} alt="" className="w-full h-full object-cover" />
                 <button
                   onClick={() => set('images', (d.images || []).filter((_, x) => x !== i))}
                   className="absolute top-0.5 left-0.5 bg-black/70 text-white rounded p-0.5 cursor-pointer"

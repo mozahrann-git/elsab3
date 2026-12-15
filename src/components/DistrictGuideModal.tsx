@@ -310,7 +310,7 @@ export const DistrictGuideModal: React.FC<DistrictGuideModalProps> = ({
                 
                 {/* Photo Column (5 cols) */}
                 <div className="md:col-span-5 relative h-56 md:h-auto min-h-[220px] bg-neutral-950 overflow-hidden">
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={currentActiveDistrict.imageUrl || PRESET_IMAGES[0]}
                     alt={currentActiveDistrict.name}
                     className="w-full h-full object-cover"
@@ -439,7 +439,7 @@ export const DistrictGuideModal: React.FC<DistrictGuideModalProps> = ({
                     >
                       <div className="space-y-1.5">
                         <div className="relative h-24 rounded-lg overflow-hidden bg-white">
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={dist.imageUrl || PRESET_IMAGES[0]}
                             alt={dist.name}
                             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -709,7 +709,7 @@ export const DistrictGuideModal: React.FC<DistrictGuideModalProps> = ({
                       onClick={() => setEditingDistrict({ ...editingDistrict, imageUrl: imgUrl })}
                       className="w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-white/20 hover:border-[#A07A26]"
                     >
-                      <img src={imgUrl} alt="" className="w-full h-full object-cover" />
+                      <img loading="lazy" decoding="async" src={imgUrl} alt="" className="w-full h-full object-cover" />
                     </button>
                   ))}
                 </div>

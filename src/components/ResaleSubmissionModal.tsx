@@ -680,7 +680,7 @@ export const ResaleSubmissionModal: React.FC<ResaleSubmissionModalProps> = ({
                             key={idx} 
                             className="group relative aspect-[4/3] bg-stone-200 rounded-2xl overflow-hidden shadow-2xs border border-stone-200/80"
                           >
-                            <img src={img} alt="" className="w-full h-full object-cover" />
+                            <img loading="lazy" decoding="async" src={img} alt="" className="w-full h-full object-cover" />
                             {/* Overlay remove button */}
                             <button
                               type="button"

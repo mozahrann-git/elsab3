@@ -653,7 +653,7 @@ export const UnitAdPopup: React.FC<{
               isDirectVideo(cur.url)
                 ? <video src={cur.url} controls playsInline className="w-full h-full object-contain" />
                 : <div className="w-full h-full flex items-center justify-center"><a href={cur.url} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-xl bg-white text-sm font-bold">افتح الفيديو</a></div>
-            ) : <img src={thumbUrl(cur.url, 900)} alt="" className="w-full h-full object-contain" />
+            ) : <img loading="lazy" decoding="async" src={thumbUrl(cur.url, 900)} alt="" className="w-full h-full object-contain" />
           ) : <div className="w-full h-full flex items-center justify-center text-[#8C877D] text-xs">مفيش صور</div>}
           {cur && (
             <button onClick={() => download(cur, i + 1)} disabled={!!dl}

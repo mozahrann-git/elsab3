@@ -61,7 +61,7 @@ export const OfferPublicPage: React.FC<{ offerId: string; onClose: () => void }>
                   // أنهي وحدة وقف عندها العميل — معلومة مهمة للسيلز في المكالمة الجاية
                   logEvent('offer_unit_view', { offerId, code: u.code, propertyId: u.propertyId, leadId: offer.leadId });
                 }}>
-                {u.image ? <img src={u.image} alt="" className="w-full h-44 object-cover" />
+                {u.image ? <img loading="lazy" decoding="async" src={u.image} alt="" className="w-full h-44 object-cover" />
                   : <div className="w-full h-44" style={{ background: 'repeating-linear-gradient(135deg,#E7E2D8 0 12px,#EFEBE3 12px 24px)' }} />}
                 <div className="p-4 space-y-2">
                   <div className="flex justify-between items-center gap-2">

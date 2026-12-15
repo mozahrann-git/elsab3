@@ -189,7 +189,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           ) : hasImages ? (
             /* 2. Swipable Image Gallery */
             <div className="relative w-full h-full bg-stone-100">
-              <img
+              <img loading="lazy" decoding="async"
                 src={currentImageSrc}
                 alt={property.title}
                 className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
@@ -466,7 +466,7 @@ const CardVideo: React.FC<{ videoUrl: string; poster?: string; title: string }> 
   const thumb = yt ? `https://img.youtube.com/vi/${yt[1]}/hqdefault.jpg` : poster;
   return (
     <div className="w-full h-full relative">
-      {thumb && <img src={thumb} alt={title} className="w-full h-full object-cover" referrerPolicy="no-referrer" />}
+      {thumb && <img loading="lazy" decoding="async" src={thumb} alt={title} className="w-full h-full object-cover" referrerPolicy="no-referrer" />}
       <span className="absolute inset-0 flex items-center justify-center">
         <span className="w-12 h-12 rounded-full bg-black/60 border border-white/40 flex items-center justify-center">
           <Play size={18} className="fill-white text-white" />

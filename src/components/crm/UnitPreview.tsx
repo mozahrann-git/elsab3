@@ -72,7 +72,7 @@ export const UnitPreview: React.FC<{ property: Property; properties: Property[];
           <div className="bg-[#141414]">
             <div className="relative aspect-[4/3] sm:aspect-video">
               {cur.kind === 'img' ? (
-                <img src={cur.src} alt="" className="w-full h-full object-contain" />
+                <img loading="lazy" decoding="async" src={cur.src} alt="" className="w-full h-full object-contain" />
               ) : video?.type === 'direct' ? (
                 <video src={video.src} controls playsInline className="w-full h-full object-contain" />
               ) : video?.embedUrl ? (

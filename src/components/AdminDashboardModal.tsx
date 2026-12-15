@@ -2019,7 +2019,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 
                       <div className="relative aspect-4/3 bg-stone-200 rounded-lg overflow-hidden border border-stone-200 group">
                         {imgUrl ? (
-                          <img 
+                          <img loading="lazy" decoding="async" 
                             src={imgUrl} 
                             alt={`صورة ${index + 1}`} 
                             className="w-full h-full object-cover"
@@ -2575,7 +2575,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                           <div className="flex items-center gap-2 overflow-x-auto pb-1">
                             {sub.images.map((img, idx) => (
                               <div key={idx} className="w-16 h-12 rounded-lg overflow-hidden border border-stone-200 shrink-0 bg-stone-100">
-                                <img src={img} alt="" className="w-full h-full object-cover" />
+                                <img loading="lazy" decoding="async" src={img} alt="" className="w-full h-full object-cover" />
                               </div>
                             ))}
                           </div>
@@ -2678,7 +2678,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                     <div className="space-y-3.5">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={agent.avatar}
                             alt={agent.name}
                             className="w-12 h-12 rounded-2xl object-cover"
@@ -3208,7 +3208,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                   <div className="space-y-1.5">
                     <span className="text-xs font-bold text-stone-500 block">الصورة الحالية للبانر:</span>
                     <div className="h-44 w-full rounded-2xl overflow-hidden bg-stone-950 relative shadow-xs">
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={bannerPhotoUrl}
                         alt="صورة البانر الحالية"
                         className="w-full h-full object-cover"

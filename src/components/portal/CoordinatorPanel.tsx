@@ -687,7 +687,7 @@ const ChangesTab: React.FC<{ changes: ChangeRequest[] }> = ({ changes }) => {
         <Card key={c.id} tone="gold">
           <div className="flex justify-between"><span className="font-bold">{c.propertyCode} · {c.type === 'price' ? 'تغيير سعر' : c.type === 'photos' ? 'صور جديدة' : c.type === 'pause' ? 'إيقاف المعاينات' : 'تشغيل المعاينات'}</span><Chip tone="gold">{c.requesterRole === 'broker' ? 'بروكر' : 'مالك'} · {since(c.createdAt)}</Chip></div>
           {c.type === 'price' && <div className="flex justify-between items-baseline"><span className="line-through text-[#8C877D]">{fmt(c.oldPrice)}</span><span className="text-xl font-bold">{fmt(c.newPrice)} ج.م</span></div>}
-          {c.type === 'photos' && <div className="flex gap-2 flex-wrap">{(c.images || []).map((u) => <img key={u} src={u} alt="" className="w-16 h-16 rounded-lg object-cover" />)}</div>}
+          {c.type === 'photos' && <div className="flex gap-2 flex-wrap">{(c.images || []).map((u) => <img loading="lazy" decoding="async" key={u} src={u} alt="" className="w-16 h-16 rounded-lg object-cover" />)}</div>}
           <div className="grid grid-cols-2 gap-2"><Btn onClick={() => resolveChangeRequest(c, true)}>موافقة ونشر</Btn><Btn tone="danger" onClick={() => resolveChangeRequest(c, false)}>رفض</Btn></div>
         </Card>
       ))}
@@ -712,7 +712,7 @@ const UnitsTab: React.FC<{ submissions: OwnerSubmission[]; properties: Property[
             </div>
             <p className="text-sm">{fmt(s.askingPrice)} ج.م · {(s as any).brokerId ? 'بعتها البروكر' : 'المالك'}: {s.ownerName}</p>
             {s.referredBy && <p className="text-xs text-[#A07A26] font-bold">جات من لينك: {s.referredBy}</p>}
-            {s.images?.length > 0 && <div className="flex gap-2 overflow-x-auto">{s.images.slice(0, 5).map((u) => <img key={u} src={u} alt="" className="w-16 h-16 rounded-lg object-cover shrink-0" />)}</div>}
+            {s.images?.length > 0 && <div className="flex gap-2 overflow-x-auto">{s.images.slice(0, 5).map((u) => <img loading="lazy" decoding="async" key={u} src={u} alt="" className="w-16 h-16 rounded-lg object-cover shrink-0" />)}</div>}
             {q ? <Chip tone="green">اتأكد مع المالك · {q.by}{q.accountDelivered ? ' · الحساب اتسلّم' : ''}</Chip> : <Chip tone="red">لسه محتاجة مراجعة جودة</Chip>}
             <div className="grid grid-cols-3 gap-2">
               <Btn onClick={() => setOpen(s)} className="text-xs !px-2">راجع وانشر</Btn>
@@ -816,7 +816,7 @@ const ReviewModal: React.FC<{ sub: OwnerSubmission; properties: Property[]; byNa
             <div className="flex gap-2 flex-wrap">
               {(d.images || []).map((u: string) => (
                 <button key={u} onClick={() => setD({ ...d, images: d.images.filter((x: string) => x !== u) })} className="relative">
-                  <img src={u} alt="" className="w-20 h-20 rounded-xl object-cover" />
+                  <img loading="lazy" decoding="async" src={u} alt="" className="w-20 h-20 rounded-xl object-cover" />
                   <span className="absolute -top-1 -left-1 w-5 h-5 rounded-full bg-[#C2412D] text-white text-xs font-bold flex items-center justify-center">✕</span>
                 </button>
               ))}

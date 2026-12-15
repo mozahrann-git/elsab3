@@ -214,7 +214,7 @@ export const DailyAdminBoard: React.FC<Props> = ({ agents, leads, viewingRequest
       {detail && <AgentDayModal a={detail.a} p={detail.p} day={shownDay} ads={ads.filter((x) => x.agentId === detail.a.id)} onShot={setShot} onClose={() => setDetail(null)} />}
       {shot && createPortal(
         <div className="fixed inset-0 z-[140] bg-black/85 flex items-center justify-center p-4" onClick={() => setShot('')}>
-          <img src={shot} alt="" className="max-w-full max-h-full object-contain rounded-xl" />
+          <img loading="lazy" decoding="async" src={shot} alt="" className="max-w-full max-h-full object-contain rounded-xl" />
         </div>, document.body)}
     </div>
   );

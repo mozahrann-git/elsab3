@@ -600,7 +600,7 @@ export const LandlordPortalPage: React.FC<LandlordPortalPageProps> = ({
                     <div className="flex items-center gap-2 overflow-x-auto py-2">
                       {uploadedPhotos.map((url, idx) => (
                         <div key={idx} className="relative w-14 h-14 rounded-lg overflow-hidden border border-stone-300 shrink-0">
-                          <img src={url} alt={`upload-${idx}`} className="w-full h-full object-cover" />
+                          <img loading="lazy" decoding="async" src={url} alt={`upload-${idx}`} className="w-full h-full object-cover" />
                         </div>
                       ))}
                     </div>

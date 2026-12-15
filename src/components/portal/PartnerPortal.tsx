@@ -550,7 +550,7 @@ const UnitDetail: React.FC<{
                 const list = Array.from(e.target.files || []) as File[]; setBusy(true);
                 try { const urls = await Promise.all(list.map((f) => uploadFile(f, 'properties', unit.id))); setFiles((x) => [...x, ...urls]); } finally { setBusy(false); }
               }} className="text-sm" />
-              {files.length > 0 && <div className="flex gap-2 flex-wrap">{files.map((u) => <img key={u} src={u} alt="" className="w-14 h-14 rounded-lg object-cover" />)}</div>}
+              {files.length > 0 && <div className="flex gap-2 flex-wrap">{files.map((u) => <img loading="lazy" decoding="async" key={u} src={u} alt="" className="w-14 h-14 rounded-lg object-cover" />)}</div>}
               {isBroker ? (
                 <Btn tone="green" disabled={busy || !files.length} onClick={async () => {
                   setBusy(true);
