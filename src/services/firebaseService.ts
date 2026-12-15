@@ -717,12 +717,20 @@ export function subscribeToCrmLeads(
   onError?: (error: unknown, isQuota: boolean) => void
 ): () => void {
   const leadsCol = collection(db, 'crm_leads');
+  /* العميل اللي ماتغيّرش بيفضل نفس الأوبجكت — فالشاشة مابتعيدش حساب
+     الـ٥٠٠ عميل كلهم عشان واحد بس اتنقل */
+  let prev = new Map<string, Lead>();
   return liveListen(leadsCol, (snapshot: any) => {
+    let changed: Set<string> | null = null;
+    try { changed = new Set(snapshot.docChanges().map((c: any) => c.doc.id)); } catch { changed = null; }
+    const next = new Map<string, Lead>();
     const leads: Lead[] = [];
     snapshot.forEach((docSnap: any) => {
-      const l = asLead(docSnap.id, docSnap.data());
-      if (l) leads.push(l);
+      const old = changed && !changed.has(docSnap.id) ? prev.get(docSnap.id) : undefined;
+      const l = old || asLead(docSnap.id, docSnap.data());
+      if (l) { leads.push(l); next.set(docSnap.id, l); }
     });
+    prev = next;
     onUpdate(leads);
   }, onError, '');
 }

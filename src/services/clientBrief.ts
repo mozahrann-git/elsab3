@@ -178,7 +178,16 @@ export interface MatchResult {
 
 /* أسماء الأحياء بتتكتب بأشكال مختلفة: «الحى» و«الحي»، مسافات زيادة،
    «ه» بدل «ة». المقارنة الحرفية كانت بتفشل وتستبعد شقق مظبوطة. */
-export const normHood = (s?: string): string =>
+/* بتتنده مئات الآلاف من المرات في المطابقة (كل عميل × كل شقة)،
+   فبنحفظ نتيجة كل اسم بدل ما نعيد الـ regex كل مرة */
+const hoodCache = new Map<string, string>();
+export const normHood = (s?: string): string => {
+  const k = String(s || '');
+  let v = hoodCache.get(k);
+  if (v === undefined) { v = normHoodRaw(k); if (hoodCache.size < 5000) hoodCache.set(k, v); }
+  return v;
+};
+const normHoodRaw = (s?: string): string =>
   String(s || '')
     .replace(/[\u064B-\u0652\u0640]/g, '')   // تشكيل وتطويل
     .replace(/[ىي]/g, 'ي')

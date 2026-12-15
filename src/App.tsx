@@ -365,7 +365,6 @@ export default function App() {
            يشوف الأكشن "اتمسح" ويرجع يكتبه تاني. */
         const pend = pendingLeadsRef.current;
         setCrmLeads(pend.size ? liveLeads.map((l) => pend.get(l.id) || l) : liveLeads);
-        safeLocalStorageSet('lion_crm_leads', JSON.stringify(liveLeads));
         setLeadsSyncError('');          // وصلت داتا = المزامنة رجعت
       } else {
         setCrmLeads([]);
@@ -772,8 +771,12 @@ export default function App() {
     return [];
   });
 
+  /* نسخة العملاء على الجهاز (للفتح السريع). كانت بتتكتب كلها — ٥٠٠ عميل
+     بكل أكشناتهم — مرتين مع كل تعديل، وده كان بيهنّج الموبايل لما تنقل
+     كذا عميل ورا بعض. دلوقتي بتتكتب مرة واحدة بعد ما التعديلات تهدى. */
   useEffect(() => {
-    safeLocalStorageSet('lion_crm_leads', JSON.stringify(crmLeads));
+    const t = setTimeout(() => safeLocalStorageSet('lion_crm_leads', JSON.stringify(crmLeads)), 4000);
+    return () => clearTimeout(t);
   }, [crmLeads]);
 
   const [emergencyAlerts, setEmergencyAlerts] = useState<BroadcastEmergencyAlert[]>(() => {

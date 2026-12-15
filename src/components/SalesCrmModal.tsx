@@ -465,21 +465,35 @@ export const SalesCrmModal: React.FC<SalesCrmModalProps> = ({
     [followUpList, lateOnly, matchesSearch],
   );
 
+  /* المطابقة لكل عميل تقيلة (كل عميل × كل الشقق). كانت بتتعاد لكل
+     الـ٤٠٠ عميل مع كل تعديل على أي عميل — حتى لو إنت في تبويب تاني —
+     فالـ CRM كان بيهنج ثانية أو اتنين على الموبايل مع كل نقلة.
+     دلوقتي بتتحسب في تبويب المتابعات بس، واللي طلبه ماتغيّرش بياخد
+     النتيجة القديمة. */
+  const matchCacheRef = useRef<{ props: Property[]; byLead: Map<string, { sig: string; res: Property[] }> }>({ props: [], byLead: new Map() });
   const followUpMatches = useMemo(() => {
     const m = new Map<string, Property[]>();
+    if (activeTab !== 'followups') return m;
+    const cache = matchCacheRef.current;
+    if (cache.props !== properties) { cache.props = properties; cache.byLead = new Map(); }
     followUpList.forEach((l) => {
       try {
         const b = readBrief(l);
+        const sig = JSON.stringify(b);
+        const hit = cache.byLead.get(l.id);
+        if (hit && hit.sig === sig) { m.set(l.id, hit.res); return; }
         const res = matchDetailed(l, properties, {
           /* نفس إعدادات صفحة المطابقة بالظبط (الميزانية بالظبط + نفس الحي)
              — كان ±٥٪ هنا، فالرقم هنا ٣٨ وهناك ٢٩ */
           tolerance: 0, strictDistrict: true, payMode: payModeOf(b),
         });
-        m.set(l.id, res.filter((r) => r.inDistrict).map((r) => r.property));
+        const list = res.filter((r) => r.inDistrict).map((r) => r.property);
+        cache.byLead.set(l.id, { sig, res: list });
+        m.set(l.id, list);
       } catch { m.set(l.id, []); }
     });
     return m;
-  }, [followUpList, properties]);
+  }, [followUpList, properties, activeTab]);
 
   const [toast, setToast] = useState('');
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
