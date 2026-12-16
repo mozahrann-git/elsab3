@@ -175,7 +175,14 @@ function cleanNeighborhood(val: any, details?: string): HadabaWostaNeighborhood 
 
 // Normalize finishing
 function cleanFinishing(val: any, details?: string): FinishingType {
-  const combined = `${val || ''} ${details || ''}`.toLowerCase();
+  /* لو خانة التشطيب مكتوبة، هي اللي بتحكم — التفاصيل ممكن يبقى فيها
+     كلمة زي «المنصور» فيها «نص» فكانت الشقة بتنزل نص تشطيب غلط */
+  const own = String(val || '').trim().toLowerCase();
+  if (own) {
+    if (own.includes('semi') || own.includes('نصف') || own.includes('نص ') || own === 'نص' || own.includes('محارة') || own.includes('3/4') || own.includes('3-apr')) return 'semi_finished';
+    return 'finished';
+  }
+  const combined = `${details || ''}`.toLowerCase();
   if (
     combined.includes('semi') ||
     combined.includes('نصف') ||
