@@ -242,10 +242,21 @@ const CallsPanel: React.FC<{
   /* القديم من غير nextAt: بيرجع بعد ٣ ساعات من آخر مكالمة */
   const dueAt = (x: CallNumber) => x.nextAt || ((x.lastAt || 0) + RETRY_HOURS * 3600000);
   const waitingDue = waiting.filter((x) => dueAt(x) <= now);
-  /* كل الأرقام بتبان — ١٥ في الأول و«اعرض كمان» (قبل كده كان ١٠ بس والباقي مستخبي) */
-  const allTop = [...back, ...waitingDue, ...fresh];
-  const top = allTop.slice(0, shownN);
   const later = waiting.filter((x) => dueAt(x) > now).sort((a, b) => dueAt(a) - dueAt(b));
+  /* تلات أقسام فوق عشان الأرقام ماتخشّش في بعض:
+     الجديدة (اترفعت النهارده) · مردش (مستنية محاولة تانية) · الدفعات القديمة */
+  const cairoDay = (t: number) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  const today = cairoDay(now);
+  const freshToday = fresh.filter((x) => cairoDay(x.createdAt || 0) === today);
+  const freshOld = fresh.filter((x) => cairoDay(x.createdAt || 0) !== today);
+  const oldList = [...back, ...freshOld];
+  const [tab, setTab] = useState<'new' | 'na' | 'old' | null>(null);
+  const autoTab: 'new' | 'na' | 'old' = freshToday.length ? 'new' : waitingDue.length ? 'na' : oldList.length ? 'old' : later.length ? 'na' : 'new';
+  const cur = tab || autoTab;
+  useEffect(() => { setShownN(15); }, [cur]);
+  /* كل الأرقام بتبان — ١٥ في الأول و«اعرض كمان» */
+  const allTop = cur === 'new' ? freshToday : cur === 'na' ? waitingDue : oldList;
+  const top = allTop.slice(0, shownN);
 
   const mark = async (x: CallNumber, o: CallOutcome) => {
     if (o === 'interested') { setHot(x); return; }
@@ -298,10 +309,40 @@ const CallsPanel: React.FC<{
       </div>
       {err && <p className="text-xs font-bold text-[#9E2A1B] bg-[#FBEDEA] rounded-xl p-2.5">{err}</p>}
       {!loaded && <p className="text-xs text-[#8C877D] flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> بيحمّل…</p>}
-      {loaded && !top.length && !later.length && (
+      {loaded && list.length > 0 && (
+        <div className="grid grid-cols-3 gap-1.5">
+          {([
+            ['new', 'جديدة النهارده', freshToday.length],
+            ['na', 'مردش', waiting.length],
+            ['old', 'دفعات قديمة', oldList.length],
+          ] as ['new' | 'na' | 'old', string, number][]).map(([k, t, c]) => (
+            <button key={k} onClick={() => setTab(k)}
+              className={`py-2 px-1 rounded-xl text-[11.5px] font-bold border transition ${cur === k ? 'bg-[#141414] text-white border-[#141414]' : 'bg-[#F6F4EF] text-[#141414] border-[#ECE8DF]'}`}>
+              {t} <span className={cur === k ? 'text-white/70' : 'text-[#8C877D]'}>{n(c)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {loaded && !list.length && (
         <p className="text-xs font-bold text-[#6B665C] bg-[#F6F4EF] rounded-xl p-3">مفيش أرقام عندك دلوقتي — الإدارة بترفع الأرقام وبتتوزع لوحدها.</p>
       )}
-      {top.map(row)}
+      {loaded && list.length > 0 && !allTop.length && !(cur === 'na' && later.length) && (
+        <p className="text-xs font-bold text-[#6B665C] bg-[#F6F4EF] rounded-xl p-3">
+          {cur === 'new' ? 'مفيش أرقام جديدة اترفعتلك النهارده.' : cur === 'na' ? 'مفيش أرقام مستنية محاولة تانية.' : 'خلصت الدفعات القديمة كلها 👏'}
+        </p>
+      )}
+      {cur === 'old'
+        ? top.map((x, i) => (
+          <React.Fragment key={x.id}>
+            {(i === 0 || top[i - 1].batch !== x.batch || (top[i - 1].status === 'recall') !== (x.status === 'recall')) && (
+              <p className="text-[11px] font-bold text-[#6B665C] pt-1">
+                {x.status === 'recall' ? '↩ رجعولك تاني' : `📦 ${x.batch || 'دفعة'} · اترفعت ${new Date(x.createdAt || 0).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', timeZone: 'Africa/Cairo' })}`}
+              </p>
+            )}
+            {row(x)}
+          </React.Fragment>
+        ))
+        : top.map(row)}
       {allTop.length > shownN && (
         <button onClick={() => setShownN((v) => v + 20)}
           className="w-full py-2.5 rounded-xl bg-[#F6F4EF] border border-[#ECE8DF] text-xs font-bold">
@@ -309,7 +350,7 @@ const CallsPanel: React.FC<{
         </button>
       )}
 
-      {later.length > 0 && (
+      {cur === 'na' && later.length > 0 && (
         <div className="space-y-2 pt-1">
           <p className="text-xs font-bold text-[#6B665C]">⏳ مستني يتكلم تاني · {n(later.length)}</p>
           {later.slice(0, 15).map((x) => early.has(x.id) ? row(x) : (
