@@ -1947,6 +1947,14 @@ export default function App() {
   };
 
   // Filtered Properties Computation
+  /* رقم عشوائي لكل زيارة — منه بيطلع ترتيب الشقق الافتراضي */
+  const [shuffleSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
+  const shuffleKey = React.useCallback((id: string) => {
+    let h = shuffleSeed ^ 0x9e3779b9;
+    for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x85ebca6b) >>> 0;
+    h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; h ^= h >>> 16;
+    return h >>> 0;
+  }, [shuffleSeed]);
   const filteredProperties = useMemo(() => {
     return properties.filter((prop) => {
       if (!prop) return false;
@@ -2097,9 +2105,13 @@ export default function App() {
         return ((b.clicks?.views || 0) + (b.clicks?.whatsapp || 0)) - ((a.clicks?.views || 0) + (a.clicks?.whatsapp || 0));
       }
       // default: featured first
-      return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
+      const f = (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
+      if (f) return f;
+      /* كل زيارة بترتيب مختلف: كل شقة بتاخد رقم عشوائي ثابت طول الزيارة
+         (فـ«شوف كمان» مابيلخبطش اللي فات)، والزيارة الجاية ترتيب جديد */
+      return shuffleKey(a.id || a.code || '') - shuffleKey(b.id || b.code || '');
     });
-  }, [properties, filter]);
+  }, [properties, filter, shuffleKey]);
   const districtStats = useMemo(() => computeDistrictStats(HADABA_WOSTA_NEIGHBORHOODS as unknown as string[], properties), [properties]);
 
   // Favorites list computation
